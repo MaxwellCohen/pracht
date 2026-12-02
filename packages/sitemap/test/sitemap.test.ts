@@ -2,7 +2,7 @@ import { defineApp, resolveApp, route, timeRevalidate } from "@pracht/core";
 import type { ModuleRegistry } from "@pracht/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildSitemapXml, serializeSitemapXml } from "../src/index.ts";
+import { buildSitemapFiles, buildSitemapXml, serializeSitemapXml } from "../src/index.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -239,6 +239,78 @@ describe("include", () => {
         includeModule: { module: { default: () => "/a" }, path: "/src/p.ts" },
       }),
     ).rejects.toThrow(/must be an array of paths/);
+  });
+});
+
+describe("splitting", () => {
+  const routes = () =>
+    resolveApp(
+      defineApp({
+        routes: [route("/post/:n", "./routes/post.tsx", { render: "ssg" })],
+      }),
+    ).routes;
+  const registry = (count: number): ModuleRegistry => ({
+    routeModules: {
+      "/src/routes/post.tsx": async () => ({
+        getStaticPaths: () => Array.from({ length: count }, (_, i) => ({ n: String(i + 10) })),
+      }),
+    },
+  });
+  const locs = (xml: string) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  const options = (count: number, maxUrlsPerFile: number) => ({
+    routes: routes(),
+    registry: registry(count),
+    origin: "https://example.com",
+    maxUrlsPerFile,
+  });
+
+  it("stays a single urlset at exactly the limit", async () => {
+    const files = await buildSitemapFiles(options(5, 5));
+    expect(files.map((file) => file.fileName)).toEqual(["sitemap.xml"]);
+    expect(files[0].content).toContain("<urlset");
+  });
+
+  it("splits above the limit into an index and consecutive chunks", async () => {
+    const files = await buildSitemapFiles(options(6, 5));
+    expect(files.map((file) => file.fileName)).toEqual([
+      "sitemap.xml",
+      "sitemap-1.xml",
+      "sitemap-2.xml",
+    ]);
+    expect(files[0].content).toBe(`<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex ${NS}>
+  <sitemap>
+    <loc>https://example.com/sitemap-1.xml</loc>
+  </sitemap>
+  <sitemap>
+    <loc>https://example.com/sitemap-2.xml</loc>
+  </sitemap>
+</sitemapindex>
+`);
+    expect(locs(files[1].content)).toEqual(
+      [10, 11, 12, 13, 14].map((n) => `https://example.com/post/${n}`),
+    );
+    expect(locs(files[2].content)).toEqual(["https://example.com/post/15"]);
+    expect(await buildSitemapXml(options(6, 5))).toBe(files[0].content);
+  });
+
+  it("puts the Vite base on index locs but applies no trailing slash", async () => {
+    vi.stubEnv("BASE_URL", "/my-project/");
+    vi.resetModules();
+    const { buildSitemapFiles: build } = await import("../src/index.ts");
+    const files = await build(options(2, 1));
+    expect(locs(files[0].content)).toEqual([
+      "https://example.com/my-project/sitemap-1.xml",
+      "https://example.com/my-project/sitemap-2.xml",
+    ]);
+  });
+
+  it("rejects an invalid maxUrlsPerFile", async () => {
+    for (const bad of [0, 1.5, 50_001, "10", Number.NaN]) {
+      await expect(buildSitemapFiles(options(1, bad as never))).rejects.toThrow(
+        /Invalid sitemap maxUrlsPerFile/,
+      );
+    }
   });
 });
 

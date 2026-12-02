@@ -28,6 +28,10 @@ plugins: [pracht({ adapter }), sitemap({ origin: "https://example.com", exclude:
   server module. Each path must start with `/` and have no origin, query, or
   hash.
 
+- `maxUrlsPerFile` is an integer from 1 to 50,000 (default 50,000, the
+  sitemaps.org limit), validated when `sitemap()` is called. There is no
+  size-based splitting.
+
 There is no `changeFrequency`, `priority`, or `lastmod`.
 
 ## Entries
@@ -50,6 +54,17 @@ module path.
 Paths are deduped and sorted by code unit, so the file is byte-stable. Each URL
 is `origin + withBase(applyTrailingSlash(path))`, taking the Vite `base` and the
 `pracht({ trailingSlash })` policy from `@pracht/core/server`.
+
+## Splitting
+
+`buildSitemapFiles` returns every file. At or below the limit that is one
+`sitemap.xml` urlset, byte-identical to an unsplit build. Above it, the sorted,
+deduped list is cut into consecutive slices written as `sitemap-N.xml`, and
+`sitemap.xml` becomes a `<sitemapindex>` whose `<loc>` values are origin +
+`withBase()` + file name (the trailing-slash policy does not apply to files).
+The generator returns one artifact per file, so the build's collision checks
+and public-file warning apply to each. Dev serves `/sitemap.xml` and any
+`/sitemap-N.xml` that exists; other numbers fall through to the app.
 
 ## How the graph is read
 

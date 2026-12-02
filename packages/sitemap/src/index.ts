@@ -1,2 +1,2 @@
-export { buildSitemapXml, serializeSitemapXml } from "./sitemap.ts";
-export type { BuildSitemapXmlOptions } from "./sitemap.ts";
+export { buildSitemapFiles, buildSitemapXml, serializeSitemapXml } from "./sitemap.ts";
+export type { BuildSitemapXmlOptions, SitemapFile } from "./sitemap.ts";

@@ -13,6 +13,7 @@ describe("sitemap options", () => {
       exclude: [],
       include: [],
       includeModule: null,
+      maxUrlsPerFile: 50_000,
       origin: "https://example.com",
     });
   });
@@ -30,6 +31,18 @@ describe("sitemap options", () => {
     expect(() => sitemap({ origin, exclude: ["admin"] })).toThrow(/must start with "\/"/);
     expect(() => sitemap({ origin, exclude: [""] })).toThrow(/empty string/);
     expect(() => sitemap({ origin, exclude: "/admin" as never })).toThrow(/array/);
+  });
+});
+
+describe("sitemap maxUrlsPerFile option", () => {
+  it("is validated when the plugin is created", () => {
+    const origin = "https://example.com";
+    expect(resolvePrachtSitemapOptions({ origin, maxUrlsPerFile: 10 }).maxUrlsPerFile).toBe(10);
+    for (const bad of [0, -1, 2.5, 50_001, "5"]) {
+      expect(() => sitemap({ origin, maxUrlsPerFile: bad as never })).toThrow(
+        /Invalid sitemap maxUrlsPerFile/,
+      );
+    }
   });
 });
 

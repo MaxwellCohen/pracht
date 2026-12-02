@@ -46,6 +46,12 @@ The default export is a `string[]` or a function returning one, so it can query 
 
 Included paths are merged with the route pages and go through `exclude`, de-duplication, sorting, base, and trailing-slash handling.
 
+## Large sites
+
+A sitemap file holds at most 50,000 URLs. Above that, `/sitemap.xml` becomes an index that points at `/sitemap-1.xml`, `/sitemap-2.xml`, and so on, each holding consecutive pages in sorted order. Keep submitting `/sitemap.xml` as before.
+
+`maxUrlsPerFile` lowers the limit, for example to stay under the 50 MB file size cap with very long URLs. It is an integer from 1 to 50,000. Dev serves the chunk files too, and build writes them next to `sitemap.xml`.
+
 ## Leave pages out
 
 `exclude` takes path patterns where `*` matches one segment and a trailing `**` matches the rest:

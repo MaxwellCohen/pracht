@@ -43,6 +43,10 @@ export default async function () {
 }
 ```
 
+- `maxUrlsPerFile`: URLs per file, an integer from 1 to 50,000 (the default and
+  the sitemaps.org limit). Above it, `/sitemap.xml` becomes a `<sitemapindex>`
+  pointing at `/sitemap-1.xml`, `/sitemap-2.xml`, and so on.
+
 Included paths are root-relative (no origin, query, or hash), go through
 `exclude`, and are not subject to the framework-reserved path filter. A function
 cannot be passed in `vite.config.ts`; export it from a module.

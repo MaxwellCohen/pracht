@@ -31,7 +31,11 @@ export default defineConfig(async () => {
         info: { title: "Pracht Pages Example API", version: "1.0.0" },
         ui: "scalar",
       }),
-      sitemap({ origin: "https://example.com", include: "/src/sitemap-paths.ts" }),
+      sitemap({
+        origin: "https://example.com",
+        include: "/src/sitemap-paths.ts",
+        maxUrlsPerFile: 5,
+      }),
     ],
   };
 });

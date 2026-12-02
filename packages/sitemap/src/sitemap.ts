@@ -24,6 +24,32 @@ export interface BuildSitemapXmlOptions {
    * is a `string[]` or a function returning one, read each time the sitemap is built.
    */
   includeModule?: { module: unknown; path: string };
+  /** URLs per file before splitting into a sitemap index. Default and maximum 50,000. */
+  maxUrlsPerFile?: number;
+}
+
+export const MAX_URLS_PER_FILE = 50_000;
+
+/** Throws unless the value is an integer from 1 to 50,000; returns the limit. */
+export function normalizeMaxUrlsPerFile(value: unknown): number {
+  if (value === undefined) return MAX_URLS_PER_FILE;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > MAX_URLS_PER_FILE
+  ) {
+    throw new TypeError(
+      `Invalid sitemap maxUrlsPerFile ${JSON.stringify(value)}: expected an integer from 1 to ${MAX_URLS_PER_FILE}.`,
+    );
+  }
+  return value;
+}
+
+export interface SitemapFile {
+  /** `sitemap.xml`, or `sitemap-N.xml` for a chunk of a split sitemap. */
+  fileName: string;
+  content: string;
 }
 
 /** Throws unless every value is a root-relative path without origin, query, or hash. */
@@ -207,12 +233,37 @@ export function serializeSitemapXml(urls: readonly string[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${blocks.length > 0 ? `${blocks.join("\n")}\n` : ""}</urlset>\n`;
 }
 
-export async function buildSitemapXml(options: BuildSitemapXmlOptions): Promise<string> {
+/**
+ * Every file the sitemap needs: one `sitemap.xml` urlset, or above the limit a
+ * `sitemap.xml` index followed by `sitemap-N.xml` chunks.
+ */
+export async function buildSitemapFiles(options: BuildSitemapXmlOptions): Promise<SitemapFile[]> {
   const origin = normalizeOrigin(options.origin);
+  const limit = normalizeMaxUrlsPerFile(options.maxUrlsPerFile);
   const isExcluded = createExcludeMatcher(options.exclude);
   const included = await resolveIncludePaths(options);
   const paths = await collectPagePaths(options.routes, options.registry, isExcluded, included);
   // Paths come from the route table, so they carry no deploy base. URLs take
   // the trailing-slash spelling the pages are served with.
-  return serializeSitemapXml(paths.map((path) => `${origin}${withBase(applyTrailingSlash(path))}`));
+  const urls = paths.map((path) => `${origin}${withBase(applyTrailingSlash(path))}`);
+  if (urls.length <= limit)
+    return [{ fileName: "sitemap.xml", content: serializeSitemapXml(urls) }];
+
+  const chunks: SitemapFile[] = [];
+  for (let start = 0; start < urls.length; start += limit) {
+    chunks.push({
+      fileName: `sitemap-${chunks.length + 1}.xml`,
+      content: serializeSitemapXml(urls.slice(start, start + limit)),
+    });
+  }
+  // File URLs are not pages, so the trailing-slash policy does not apply.
+  const locs = chunks.map((chunk) => `${origin}${withBase(`/${chunk.fileName}`)}`);
+  const blocks = locs.map((loc) => `  <sitemap>\n    <loc>${escapeXml(loc)}</loc>\n  </sitemap>`);
+  const index = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${blocks.join("\n")}\n</sitemapindex>\n`;
+  return [{ fileName: "sitemap.xml", content: index }, ...chunks];
+}
+
+/** The `sitemap.xml` file alone: the urlset, or the index when the sitemap is split. */
+export async function buildSitemapXml(options: BuildSitemapXmlOptions): Promise<string> {
+  return (await buildSitemapFiles(options))[0].content;
 }
