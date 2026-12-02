@@ -102,6 +102,7 @@ export const NAV: readonly NavSection[] = [
       { href: "/docs/content", title: "Content collections", icon: "file-text" },
       { href: "/docs/api-validation", title: "API validation", icon: "test" },
       { href: "/docs/openapi", title: "OpenAPI", icon: "sitemap" },
+      { href: "/docs/sitemap", title: "Sitemap", icon: "sitemap" },
       { href: "/docs/styling", title: "Styling", icon: "palette" },
       { href: "/docs/fonts", title: "Fonts", icon: "typography" },
       { href: "/docs/images", title: "Images", icon: "photo" },

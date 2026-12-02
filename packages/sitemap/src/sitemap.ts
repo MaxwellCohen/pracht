@@ -1,0 +1,172 @@
+import type { ModuleRegistry, ResolvedRoute, RouteModule, RouteParams } from "@pracht/core";
+import {
+  applyTrailingSlash,
+  buildPathFromSegments,
+  resolveRegistryModule,
+  withBase,
+} from "@pracht/core/server";
+
+export interface BuildSitemapXmlOptions {
+  /** `resolvedApp.routes` from the generated server module. */
+  routes: readonly ResolvedRoute[];
+  registry?: ModuleRegistry;
+  /** Absolute http(s) origin prepended to every path, e.g. `https://example.com`. */
+  origin: string;
+  /**
+   * Path patterns to leave out: `*` matches one segment and a trailing `**`
+   * matches the rest. Reserved `_pracht` / `__pracht` paths are always omitted.
+   */
+  exclude?: readonly string[];
+}
+
+// Segments pracht reserves for its own endpoints; they are plumbing, not pages.
+const RESERVED_PATH_SEGMENTS = new Set(["_pracht", "__pracht"]);
+
+export function isReservedPath(path: string): boolean {
+  return path.split("/").some((segment) => RESERVED_PATH_SEGMENTS.has(segment));
+}
+
+/** Throws when `origin` is not an absolute http(s) URL; returns it without trailing slashes. */
+export function normalizeOrigin(origin: unknown): string {
+  let valid = false;
+  if (typeof origin === "string") {
+    try {
+      const url = new URL(origin);
+      valid = (url.protocol === "http:" || url.protocol === "https:") && !url.search && !url.hash;
+    } catch {
+      valid = false;
+    }
+  }
+  if (!valid) {
+    throw new TypeError(
+      `Invalid sitemap origin ${JSON.stringify(origin)}: expected an absolute http(s) URL such as "https://example.com".`,
+    );
+  }
+  return (origin as string).replace(/\/+$/, "");
+}
+
+function splitSegments(path: string): string[] {
+  return path.split("/").filter(Boolean);
+}
+
+function matchesPattern(pattern: string, path: string): boolean {
+  const patternSegments = splitSegments(pattern);
+  const pathSegments = splitSegments(path);
+  for (let index = 0; index < patternSegments.length; index += 1) {
+    const patternSegment = patternSegments[index];
+    if (patternSegment === "**") return true;
+    const pathSegment = pathSegments[index];
+    if (pathSegment === undefined) return false;
+    if (patternSegment === "*") continue;
+    if (patternSegment !== pathSegment) return false;
+  }
+  return patternSegments.length === pathSegments.length;
+}
+
+/**
+ * Validates every pattern up front, not on first use, so a bad pattern fails
+ * when the plugin is created instead of when an unrelated route is added.
+ */
+export function createExcludeMatcher(patterns: unknown): (path: string) => boolean {
+  if (patterns === undefined) return () => false;
+  if (!Array.isArray(patterns) || patterns.some((pattern) => typeof pattern !== "string")) {
+    throw new TypeError("sitemap() exclude must be an array of path patterns.");
+  }
+  for (const pattern of patterns as string[]) {
+    // An empty entry would match "/" and quietly drop the homepage.
+    if (pattern === "") {
+      throw new TypeError(
+        'Invalid sitemap() exclude pattern: empty string. Remove it, or use "/" to exclude the homepage.',
+      );
+    }
+    if (!pattern.startsWith("/") && pattern !== "**") {
+      throw new TypeError(
+        `Invalid sitemap() exclude pattern ${JSON.stringify(pattern)}: patterns are absolute and must ` +
+          'start with "/" (or be "**" to match everything).',
+      );
+    }
+    const segments = splitSegments(pattern);
+    const wildcardIndex = segments.indexOf("**");
+    if (wildcardIndex !== -1 && wildcardIndex !== segments.length - 1) {
+      throw new TypeError(
+        `Invalid sitemap() exclude pattern ${JSON.stringify(pattern)}: "**" is only supported as ` +
+          'the final segment. "*" matches exactly one segment and a trailing "**" matches the rest.',
+      );
+    }
+  }
+  return (path) => (patterns as string[]).some((pattern) => matchesPattern(pattern, path));
+}
+
+function isDynamicRoute(route: ResolvedRoute): boolean {
+  return route.segments.some((segment) => segment.type === "param" || segment.type === "catchall");
+}
+
+async function loadRouteModule(
+  registry: ModuleRegistry | undefined,
+  file: string,
+): Promise<RouteModule | undefined> {
+  try {
+    return await resolveRegistryModule<RouteModule>(registry?.routeModules, file);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every concrete page path: static routes plus `getStaticPaths()` instances of SSG/ISG routes. */
+async function collectPagePaths(
+  routes: readonly ResolvedRoute[],
+  registry: ModuleRegistry | undefined,
+  isExcluded: (path: string) => boolean,
+): Promise<string[]> {
+  const paths = new Set<string>();
+  const add = (path: string) => {
+    if (!isReservedPath(path) && !isExcluded(path)) paths.add(path);
+  };
+
+  for (const route of routes) {
+    if (!isDynamicRoute(route)) {
+      add(route.path);
+      continue;
+    }
+
+    // SSR/SPA routes with params have no enumerable URLs.
+    if (route.render !== "ssg" && route.render !== "isg") continue;
+    const routeModule = await loadRouteModule(registry, route.file);
+    if (typeof routeModule?.getStaticPaths !== "function") continue;
+
+    let paramSets: RouteParams[];
+    try {
+      paramSets = await routeModule.getStaticPaths();
+    } catch {
+      continue;
+    }
+    for (const params of paramSets) add(buildPathFromSegments(route.segments, params));
+  }
+
+  // Locale-independent ordering keeps the file byte-stable across machines.
+  return [...paths].sort((left, right) => (left === right ? 0 : left < right ? -1 : 1));
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+/** Serialize absolute URLs, in the order given, as a sitemaps.org `<urlset>`. */
+export function serializeSitemapXml(urls: readonly string[]): string {
+  const blocks = urls.map((url) => `  <url>\n    <loc>${escapeXml(url)}</loc>\n  </url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${blocks.length > 0 ? `${blocks.join("\n")}\n` : ""}</urlset>\n`;
+}
+
+export async function buildSitemapXml(options: BuildSitemapXmlOptions): Promise<string> {
+  const origin = normalizeOrigin(options.origin);
+  const isExcluded = createExcludeMatcher(options.exclude);
+  const paths = await collectPagePaths(options.routes, options.registry, isExcluded);
+  // Paths come from the route table, so they carry no deploy base. URLs take
+  // the trailing-slash spelling the pages are served with.
+  return serializeSitemapXml(paths.map((path) => `${origin}${withBase(applyTrailingSlash(path))}`));
+}

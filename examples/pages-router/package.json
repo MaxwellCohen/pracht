@@ -9,7 +9,8 @@
     "@pracht/adapter-vercel": "workspace:*",
     "@pracht/capabilities": "workspace:*",
     "@pracht/core": "workspace:*",
-    "@pracht/openapi": "workspace:*"
+    "@pracht/openapi": "workspace:*",
+    "@pracht/sitemap": "workspace:*"
   },
   "devDependencies": {
     "@pracht/cli": "workspace:*",

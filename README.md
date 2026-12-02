@@ -149,6 +149,7 @@ The skills are distributed three ways (see the [catalog](skills/README.md)):
 - [docs/CONTENT.md](docs/CONTENT.md) — server-only collections and official Markdown integration
 - [docs/API_VALIDATION.md](docs/API_VALIDATION.md) — Standard Schema validation for API routes, typed `apiFetch()`
 - [docs/OPENAPI.md](docs/OPENAPI.md) — optional OpenAPI 3.1 JSON/UI endpoints and build output
+- [docs/SITEMAP.md](docs/SITEMAP.md) — optional `sitemap.xml` from the route graph, live in dev and written on build
 - [docs/CAPABILITIES.md](docs/CAPABILITIES.md) — typed capabilities, HTTP projection, WebMCP page tools
 - [docs/REMOTE_MCP.md](docs/REMOTE_MCP.md) — serving capabilities as MCP tools over Streamable HTTP
 - [docs/AGENT_TRUST.md](docs/AGENT_TRUST.md) — Web Bot Auth, effect-class confirmation flow, audit hook, `pracht eval`

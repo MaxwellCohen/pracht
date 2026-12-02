@@ -221,6 +221,10 @@ export function head() {
 
 `head()` receives the loader's `data` and the route `params`, so per-page titles read from them.
 
+## Sitemap
+
+Replace `app/sitemap.ts` with the [`@pracht/sitemap`](/docs/sitemap) Vite plugin. It lists static routes and the `getStaticPaths()` pages of SSG and ISG routes, serves `/sitemap.xml` in dev, and writes it on build. Move any `robots.ts` rules into `public/robots.txt`.
+
 ## Rendering modes
 
 Replace `export const dynamic` and `revalidate` with a `render` mode on each route in the manifest:

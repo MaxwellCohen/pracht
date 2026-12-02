@@ -1,0 +1,58 @@
+# sitemap.xml
+
+`@pracht/sitemap` is an opt-in companion package that generates `/sitemap.xml`
+from the resolved app graph. It adds no option to `pracht()` and no export to
+`@pracht/core` or `@pracht/vite-plugin`. A plain `public/sitemap.xml` keeps
+working for apps that do not install it.
+
+## Options
+
+```ts
+// vite.config.ts
+import { sitemap } from "@pracht/sitemap/vite";
+
+plugins: [pracht({ adapter }), sitemap({ origin: "https://example.com", exclude: ["/admin/**"] })];
+```
+
+- `origin` is required: an absolute http(s) URL without query or hash, validated
+  when `sitemap()` is called (`normalizeOrigin`, `packages/sitemap/src/sitemap.ts`).
+- `exclude` takes the segment globs `llmsTxt.exclude` uses (`*` is one segment,
+  a trailing `**` is the rest), validated up front by `createExcludeMatcher`.
+  The matcher is reimplemented in the package so core's public API stays
+  unchanged.
+
+There is no `changeFrequency`, `priority`, or `lastmod`.
+
+## Entries
+
+`buildSitemapXml({ routes, registry, origin, exclude })` lists every concrete
+page path: non-dynamic routes plus the `getStaticPaths()` instances of SSG/ISG
+dynamic routes. Dynamic SSR/SPA routes, framework-reserved paths (`_pracht`,
+`__pracht` segments), and paths that match `exclude` are skipped. A
+`getStaticPaths()` that throws skips its route, as in `llms.txt`. There is no
+cap, and like `llms.txt` it does not filter redirect-only routes: exclude them.
+
+Paths are deduped and sorted by code unit, so the file is byte-stable. Each URL
+is `origin + withBase(applyTrailingSlash(path))`, taking the Vite `base` and the
+`pracht({ trailingSlash })` policy from `@pracht/core/server`.
+
+## How the graph is read
+
+Like `@pracht/openapi`, the plugin's `transform` hook appends
+`export async function generatePrachtSitemapArtifacts()` to the
+`virtual:pracht/server` and `virtual:pracht/dev-metadata` modules. It uses the
+`resolvedApp` and `registry` bindings already in scope there and returns
+`{ artifacts, warnings }` with one `application/xml` artifact for
+`sitemap.xml`.
+
+- **Dev** — a `configureServer` middleware (`order: "pre"`, base-aware) calls the
+  hook on every `GET`/`HEAD` of `/sitemap.xml` and answers `no-store`, `nosniff`;
+  other methods get `405`. A `public/sitemap.xml` triggers a warning at startup:
+  the endpoint wins in dev.
+- **Build** — `pracht build` calls every known companion hook
+  (`generatePrachtOpenApiArtifacts`, `generatePrachtSitemapArtifacts`) through
+  one shared writer in `packages/cli/src/commands/build.ts`. It checks each
+  artifact against content-collection output paths (a collection emitting
+  `/sitemap.xml` fails the build), then writes it to `dist/client/sitemap.xml`
+  for every adapter, including static export. An existing `public/sitemap.xml`
+  is replaced with a warning.

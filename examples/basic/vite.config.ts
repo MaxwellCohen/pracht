@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { prachtImage } from "@pracht/image/vite";
 import { prachtOpenApi } from "@pracht/openapi/vite";
+import { sitemap } from "@pracht/sitemap/vite";
 import { pracht } from "@pracht/vite-plugin";
 
 type DeployTarget = "cloudflare" | "netlify" | "node" | "vercel";
@@ -65,6 +66,10 @@ export default defineConfig(async () => {
           description: "HTTP endpoints exposed by the basic Pracht example.",
         },
         ui: "scalar",
+      }),
+      sitemap({
+        origin: "https://example.com",
+        exclude: ["/dashboard", "/settings", "/welcome"],
       }),
     ],
   };

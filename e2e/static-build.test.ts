@@ -429,6 +429,38 @@ test("static export serves a full app from a dumb static host with zero server",
 // Fail-closed validation: every request-runtime feature is a build error.
 // ---------------------------------------------------------------------------
 
+test("static export writes sitemap.xml and replaces a public/ file", () => {
+  test.setTimeout(180_000);
+  const { exampleDir, tempDir } = createTempExampleDir(staticFixtureDir, "pracht-static-sitemap-");
+
+  try {
+    const configPath = resolve(exampleDir, "vite.config.ts");
+    writeFileSync(
+      configPath,
+      `import { sitemap } from "@pracht/sitemap/vite";\n${readFileSync(configPath, "utf-8").replace(
+        "\n  ],\n});",
+        '\n    sitemap({ origin: "https://example.com", exclude: ["/dashboard"] }),\n  ],\n});',
+      )}`,
+      "utf-8",
+    );
+    mkdirSync(resolve(exampleDir, "public"), { recursive: true });
+    writeFileSync(resolve(exampleDir, "public/sitemap.xml"), "hand written\n", "utf-8");
+
+    const output = buildExampleOutput(exampleDir);
+    expect(output).toContain("Sitemap artifact sitemap.xml replaces an existing public/build file");
+
+    const sitemap = readFileSync(resolve(exampleDir, "dist/client/sitemap.xml"), "utf-8");
+    expect(sitemap).toContain("<loc>https://example.com/</loc>");
+    expect(sitemap).toContain("<loc>https://example.com/about</loc>");
+    expect(sitemap).toContain("<loc>https://example.com/posts/hello-world</loc>");
+    expect(sitemap).not.toContain("/dashboard");
+    expect(sitemap).not.toContain("/items/");
+    expect(sitemap).not.toContain("hand written");
+  } finally {
+    rmSync(tempDir, { force: true, recursive: true });
+  }
+});
+
 test("static export build fails closed on request-runtime features", async () => {
   test.setTimeout(180_000);
 

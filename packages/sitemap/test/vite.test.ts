@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+
+import { resolvePrachtSitemapOptions, sitemap } from "../src/vite.ts";
+
+function hookHandler<T extends (...args: any[]) => any>(hook: T | { handler: T } | undefined): T {
+  if (!hook) throw new Error("Expected Vite hook");
+  return typeof hook === "function" ? hook : hook.handler;
+}
+
+describe("sitemap options", () => {
+  it("normalizes the origin and defaults exclude", () => {
+    expect(resolvePrachtSitemapOptions({ origin: "https://example.com/" })).toEqual({
+      exclude: [],
+      origin: "https://example.com",
+    });
+  });
+
+  it("rejects an invalid origin when the plugin is created", () => {
+    for (const origin of ["", "/about", "example.com", "ftp://example.com", "https://a.com/?q=1"]) {
+      expect(() => sitemap({ origin })).toThrow(/Invalid sitemap origin/);
+    }
+    expect(() => sitemap({} as never)).toThrow(/Invalid sitemap origin/);
+  });
+
+  it("rejects invalid exclude patterns when the plugin is created", () => {
+    const origin = "https://example.com";
+    expect(() => sitemap({ origin, exclude: ["/a/**/b"] })).toThrow(/final segment/);
+    expect(() => sitemap({ origin, exclude: ["admin"] })).toThrow(/must start with "\/"/);
+    expect(() => sitemap({ origin, exclude: [""] })).toThrow(/empty string/);
+    expect(() => sitemap({ origin, exclude: "/admin" as never })).toThrow(/array/);
+  });
+});
+
+describe("sitemap Vite integration", () => {
+  it("augments only the Pracht server modules with an artifact generator", async () => {
+    const plugin = sitemap({ origin: "https://example.com", exclude: ["/admin/**"] });
+    const transform = hookHandler(plugin.transform);
+    const source = "const resolvedApp = {}; const registry = {};";
+
+    const result = await transform.call({} as never, source, "\0virtual:pracht/server");
+    const code = typeof result === "string" ? result : result?.code;
+    expect(code).toContain('from "@pracht/sitemap"');
+    expect(code).toContain("export async function generatePrachtSitemapArtifacts()");
+    expect(code).toContain('"origin":"https://example.com"');
+    expect(code).toContain('"exclude":["/admin/**"]');
+    const devResult = await transform.call({} as never, source, "\0virtual:pracht/dev-metadata");
+    const devCode = typeof devResult === "string" ? devResult : devResult?.code;
+    expect(devCode).toContain("generatePrachtSitemapArtifacts");
+    expect(await transform.call({} as never, source, "/src/app.ts")).toBeNull();
+  });
+});

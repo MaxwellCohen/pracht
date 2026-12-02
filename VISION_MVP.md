@@ -341,6 +341,8 @@ them:
   Markdown route modules. See [docs/CONTENT.md](docs/CONTENT.md).
 - **`@pracht/openapi`** — OpenAPI 3.1 from `defineApi()` routes. See
   [docs/OPENAPI.md](docs/OPENAPI.md).
+- **`@pracht/sitemap`** — `sitemap.xml` from the resolved route graph, served
+  live in dev and written on build. See [docs/SITEMAP.md](docs/SITEMAP.md).
 - **`@pracht/test`** — typed factories for loader, API, and middleware args, a
   middleware chain runner, and form submission helpers.
 
