@@ -127,7 +127,7 @@ if (command === "run typegen") {
         const { scripts } = JSON.parse(await readFile(join(root, "package.json"), "utf-8"));
         expect(scripts.typegen).toBe("pracht typegen");
         expect(await readFile(join(root, "public/robots.txt"), "utf-8")).toBe(
-          "User-agent: *\nAllow: /\nDisallow: /_pracht/\n",
+          "User-agent: *\nAllow: /\nDisallow: /_pracht/\nDisallow: /api/\n",
         );
         expect(scripts.dev).toBe("pracht typegen && pracht dev");
         expect(scripts.typecheck).toBe(

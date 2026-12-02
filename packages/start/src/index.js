@@ -820,7 +820,7 @@ async function buildProjectFiles({
     "tsconfig.client.json": createClientTSConfig(router, adapter),
     // Vite copies public/ into the build output, so every adapter serves this
     // at /robots.txt with no framework involvement.
-    "public/robots.txt": "User-agent: *\nAllow: /\nDisallow: /_pracht/\n",
+    "public/robots.txt": "User-agent: *\nAllow: /\nDisallow: /_pracht/\nDisallow: /api/\n",
   };
 
   // A static export has no server, so an API route would be a hard build
