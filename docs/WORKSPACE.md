@@ -57,6 +57,7 @@ constraint; the CLI test is.
 | `packages/content`            | `@pracht/content`            | Optional server-only content registry, locale fallback, compilation cache, Vite transforms, and static artifacts |
 | `packages/markdown`           | `@pracht/markdown`           | Official Markdown collection compiler with safe relative-image imports and zero-runtime responsive markup       |
 | `packages/openapi`            | `@pracht/openapi`            | Opt-in OpenAPI 3.1 descriptors, live JSON/UI endpoints, and static build artifacts for API routes            |
+| `packages/sitemap`            | `@pracht/sitemap`            | Opt-in `sitemap.xml` from the resolved route graph, served live in dev and written on build                  |
 | `packages/vite-plugin`        | `@pracht/vite-plugin`        | Virtual modules, `import.meta.glob()` registries, API route auto-discovery, HMR, dev SSR middleware          |
 | `packages/preact-ssr-precompile` | `@pracht/preact-ssr-precompile` | Experimental Rolldown/Vite plugin that precompiles safe Preact JSX DOM subtrees into server-only `jsxTemplate()` calls |
 | `packages/adapter-node`       | `@pracht/adapter-node`       | Node `IncomingMessage`/`ServerResponse` bridge (`/bridge`), ISG stale-while-revalidate, and webhook revalidation |
@@ -232,6 +233,11 @@ on it.
   without changing core API authoring. It serves a live OpenAPI JSON document
   and optional Scalar/Swagger page in development; `pracht build` writes the
   same artifacts under `dist/client/` for every adapter.
+- **Sitemap companion** — `sitemap()` from `@pracht/sitemap/vite` appends
+  `generatePrachtSitemapArtifacts()` to the same server module, so `/sitemap.xml`
+  is served live in development and written to `dist/client/sitemap.xml` by
+  `pracht build` without any core or `pracht()` option. See
+  [SITEMAP.md](SITEMAP.md).
 - **Content collection companion** — `defineCollection()` gives content-heavy
   apps one server-only route/source registry with locale fallback, raw,
   frontmatter/body, application-defined compiled representations, and
@@ -257,7 +263,7 @@ on it.
   from the resolved route graph for typed links and href helpers,
   `pracht generate route|shell|middleware|api` scaffolds framework-native
   files, and `pracht doctor` validates app wiring across the whole project.
-- **Package builds** — `tsdown` compiles `pracht`, `@pracht/content`, `@pracht/markdown`, `@pracht/openapi`, `@pracht/vite-plugin`,
+- **Package builds** — `tsdown` compiles `pracht`, `@pracht/content`, `@pracht/markdown`, `@pracht/openapi`, `@pracht/sitemap`, `@pracht/vite-plugin`,
   `@pracht/preact-ssr-precompile`, `@pracht/adapter-node`,
   `@pracht/adapter-cloudflare`, `@pracht/adapter-netlify`,
   `@pracht/adapter-vercel`, `@pracht/adapter-static`, `@pracht/image`, `@pracht/i18n`,

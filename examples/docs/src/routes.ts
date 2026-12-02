@@ -79,6 +79,9 @@ export const app = defineApp({
       route("/docs/openapi", () => import("./routes/docs/openapi.md"), {
         id: "openapi",
       }),
+      route("/docs/sitemap", () => import("./routes/docs/sitemap.md"), {
+        id: "sitemap",
+      }),
       route("/docs/middleware", () => import("./routes/docs/middleware.md"), {
         id: "middleware",
       }),

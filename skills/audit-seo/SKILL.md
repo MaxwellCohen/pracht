@@ -87,8 +87,7 @@ Sitemap: https://<domain>/sitemap.xml
 ```
 
 If present, validate:
-- A `Sitemap:` line referencing an existing endpoint (see Step 5 — if the
-  sitemap is an API route, this must point at `/api/sitemap`).
+- A `Sitemap:` line pointing at `/sitemap.xml` (see Step 5).
 - No accidental `Disallow: /` (full-site block).
 - Path patterns match real routes (cross-reference with the manifest).
 - Flag any `src/api/robots.ts` found in the repo as `warn`: it is dead
@@ -96,30 +95,22 @@ If present, validate:
 
 ## Step 5: sitemap
 
-Generate (or recommend generating) a sitemap from the route manifest:
+Recommend `@pracht/sitemap` rather than hand-generating a file: install it and
+add `sitemap({ origin: "https://<domain>", exclude: [...] })` from
+`@pracht/sitemap/vite` after `pracht()` in `vite.config.ts`. It serves
+`/sitemap.xml` in dev and writes `dist/client/sitemap.xml` on build.
 
-- Include routes by **indexability**, not prefetch strategy: public
-  `render: "ssg"`/`"isg"` routes (and public SSR routes worth indexing),
-  minus routes under auth middleware, minus routes declaring a
-  `robots`/`noindex` meta. (`prefetch` is a client navigation hint —
-  orthogonal to indexability; do not use it as a criterion.)
-- Skip dynamic-segment routes unless `getStaticPaths` resolved them at build
-  time — pull resolved paths from the prerender output, which is laid out as
-  `dist/client/<route>/index.html` (clean URLs; e.g. `/about` →
-  `dist/client/about/index.html`).
-- Write each URL in the app's canonical spelling: `/about/` under
-  `trailingSlash: "always"`, `/about` otherwise (the root is always `/`).
-- Default `<changefreq>` from the route's revalidate policy: `timeRevalidate`
-  → `weekly` if `> 86400s`, `daily` if `> 3600s`, `hourly` otherwise.
-
-Offer two output forms:
-
-1. Static `public/sitemap.xml` regenerated at build time via a small script
-   (served at `/sitemap.xml`).
-2. A pracht API route at `src/api/sitemap.ts` that emits XML on each request
-   from the inspected manifest. It is served at `/api/sitemap` (API routes
-   always mount under `/api/`), so the robots `Sitemap:` line must point at
-   `https://<domain>/api/sitemap`.
+- It lists static routes and the `getStaticPaths()` pages of SSG/ISG routes,
+  in the app's canonical trailing-slash spelling. Dynamic SSR/SPA routes are
+  skipped.
+- Pages no route can enumerate (SSR/SPA instances) go in `include`: literal
+  paths, or a module path whose default export returns `string[]`.
+- Put non-indexable routes in `exclude` (`*` = one segment, trailing `**` = the
+  rest): routes under auth middleware, redirect-only routes, and routes
+  declaring `robots`/`noindex` meta. Indexability, not `prefetch`, decides.
+- Keep one source: a `public/sitemap.xml` is replaced on build, with a warning.
+- Without the package, a hand-written `public/sitemap.xml` is served at
+  `/sitemap.xml`. API routes mount under `/api/`, so they cannot serve it.
 
 ## Step 6: Structured data (optional)
 
@@ -157,8 +148,8 @@ grouped by verdict.
 ## Rules
 
 1. Use the resolved manifest — shell `head()` inheritance matters.
-2. Never auto-write `sitemap.xml` to the deployed site without user
-   confirmation; offer the file as a draft.
+2. Never add the sitemap plugin or write `sitemap.xml` to the deployed site
+   without user confirmation.
 3. Recommend a default OG image at the shell level — single highest-leverage
    fix.
 4. Auth-gated routes should NOT appear in sitemaps.

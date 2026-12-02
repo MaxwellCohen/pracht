@@ -148,6 +148,7 @@ its children, and a child's own meta wins.
 | `prachtContent()` and `defineCollection()` | [Content collections](/docs/content) |
 | `prachtImage()` and image loaders | [Images](/docs/images) |
 | `prachtOpenApi()` | [OpenAPI](/docs/openapi) |
+| `sitemap()` | [Sitemap](/docs/sitemap) |
 | `defineI18n()` and dictionaries | [i18n reference](/docs/reference/i18n) |
 | `defineFont()` | [Fonts](/docs/fonts) |
 | CLI flags | [CLI](/docs/cli) |

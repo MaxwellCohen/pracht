@@ -429,6 +429,77 @@ test("static export serves a full app from a dumb static host with zero server",
 // Fail-closed validation: every request-runtime feature is a build error.
 // ---------------------------------------------------------------------------
 
+test("static export writes sitemap.xml and replaces a public/ file", () => {
+  test.setTimeout(180_000);
+  const { exampleDir, tempDir } = createTempExampleDir(staticFixtureDir, "pracht-static-sitemap-");
+
+  try {
+    const configPath = resolve(exampleDir, "vite.config.ts");
+    writeFileSync(
+      configPath,
+      `import { sitemap } from "@pracht/sitemap/vite";\n${readFileSync(configPath, "utf-8").replace(
+        "\n  ],\n});",
+        '\n    sitemap({ origin: "https://example.com", exclude: ["/dashboard"] }),\n  ],\n});',
+      )}`,
+      "utf-8",
+    );
+    mkdirSync(resolve(exampleDir, "public"), { recursive: true });
+    writeFileSync(resolve(exampleDir, "public/sitemap.xml"), "hand written\n", "utf-8");
+
+    const output = buildExampleOutput(exampleDir);
+    expect(output).toContain("Sitemap artifact sitemap.xml replaces an existing public/build file");
+
+    const sitemap = readFileSync(resolve(exampleDir, "dist/client/sitemap.xml"), "utf-8");
+    expect(sitemap).toContain("<loc>https://example.com/</loc>");
+    expect(sitemap).toContain("<loc>https://example.com/about</loc>");
+    expect(sitemap).toContain("<loc>https://example.com/posts/hello-world</loc>");
+    expect(sitemap).not.toContain("/dashboard");
+    expect(sitemap).not.toContain("/items/");
+    expect(sitemap).not.toContain("hand written");
+  } finally {
+    rmSync(tempDir, { force: true, recursive: true });
+  }
+});
+
+test("static export splits a large sitemap into an index and chunk files", () => {
+  test.setTimeout(180_000);
+  const { exampleDir, tempDir } = createTempExampleDir(staticFixtureDir, "pracht-static-split-");
+
+  try {
+    const configPath = resolve(exampleDir, "vite.config.ts");
+    writeFileSync(
+      configPath,
+      `import { sitemap } from "@pracht/sitemap/vite";\n${readFileSync(configPath, "utf-8").replace(
+        "\n  ],\n});",
+        '\n    sitemap({ origin: "https://example.com", maxUrlsPerFile: 2 }),\n  ],\n});',
+      )}`,
+      "utf-8",
+    );
+
+    buildExampleOutput(exampleDir);
+
+    const clientDir = resolve(exampleDir, "dist/client");
+    const index = readFileSync(resolve(clientDir, "sitemap.xml"), "utf-8");
+    expect(index).toContain("<sitemapindex");
+    expect(index).not.toContain("<urlset");
+    const files = [...index.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+    expect(files.length).toBeGreaterThan(1);
+    const pages: string[] = [];
+    for (const [position, file] of files.entries()) {
+      expect(file).toBe(`https://example.com/sitemap-${position + 1}.xml`);
+      const chunk = readFileSync(resolve(clientDir, `sitemap-${position + 1}.xml`), "utf-8");
+      const urls = [...chunk.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+      expect(urls.length).toBeLessThanOrEqual(2);
+      pages.push(...urls);
+    }
+    expect(pages).toContain("https://example.com/about");
+    expect(pages).toContain("https://example.com/posts/hello-world");
+    expect(pages).toEqual([...pages].sort());
+  } finally {
+    rmSync(tempDir, { force: true, recursive: true });
+  }
+});
+
 test("static export build fails closed on request-runtime features", async () => {
   test.setTimeout(180_000);
 

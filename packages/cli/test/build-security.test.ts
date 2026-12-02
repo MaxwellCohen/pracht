@@ -179,6 +179,16 @@ describe("assertNoContentArtifactOutputCollision", () => {
     ).toThrow(/collides with OpenAPI artifact/);
   });
 
+  it("rejects a content artifact at the sitemap path", () => {
+    expect(() =>
+      assertNoContentArtifactOutputCollision(
+        { "/sitemap.xml": { "content-type": "application/xml" } },
+        "sitemap.xml",
+        'Sitemap artifact "sitemap.xml"',
+      ),
+    ).toThrow(/collides with Sitemap artifact "sitemap\.xml"/);
+  });
+
   it("allows unrelated companion output paths", () => {
     expect(() =>
       assertNoContentArtifactOutputCollision(

@@ -92,6 +92,7 @@ automatic**:
 | `next/link` `prefetch={false}` | `<Link prefetch="none">` | Default `"intent"` (hover/focus); also `"viewport"`, `"render"` |
 | `useLinkStatus()` / pending UI | `useNavigation()` | `{ state, location, formData }` — progress bars, optimistic UI |
 | `next/image` | `<Image>` from `@pracht/image` | Responsive srcsets; Node, Cloudflare, Vercel, Netlify, or passthrough loaders |
+| `app/sitemap.ts` | `sitemap()` from `@pracht/sitemap/vite` | Lists static and `getStaticPaths()` pages; `exclude` for the rest |
 | `next/head` or Metadata API | `head()` export on route/shell | Per-route and per-shell head merging |
 | `next/script` `<Script>` | `<Script>` from `@pracht/core` | `beforeHydration` (≈ `beforeInteractive`), `afterHydration` (≈ `afterInteractive`, default), `idle` (≈ `lazyOnload`), `visible` |
 | `cookies()` / `headers()` | `request.headers` in loader/middleware/API args | No separate API — read the standard `Request` |

@@ -74,6 +74,8 @@ const GLOBAL_CLI_FLAGS = new Set(["help", "version"]);
 //   as a client asset ("dist/client/openapi.json" at the default documentPath)
 //   and, with a UI, the reference shell under dist/client/<ui path>/index.html
 //   (covered by the prerendered-HTML pattern below)
+// - Sitemap companion output: @pracht/sitemap's vite plugin emits
+//   "dist/client/sitemap.xml" as a client asset
 // - Prerendered route HTML: build.ts writes "<route>/index.html" under
 //   dist/client (routeToStaticHtmlPath in build-shared.ts)
 // - SSG Markdown files: build.ts writes "<route>.md" (root: index.md) under
@@ -89,7 +91,7 @@ const BUILD_OUTPUT_PATTERNS: RegExp[] = [
   /^dist\/client\/_pracht\/?$/,
   /^dist\/client\/_pracht\/(?:headers\.json|isg\.json)$/,
   /^dist\/server\/\.vite\/client-manifest\.json$/,
-  /^dist\/client\/(?:llms\.txt|openapi\.json)$/,
+  /^dist\/client\/(?:llms\.txt|openapi\.json|sitemap\.xml)$/,
   // Cloudflare target: the static-assets layer's header rules for /assets/*.
   /^dist\/client\/_headers$/,
   // Static export fixed artifacts: the notFound document and the opt-in SPA

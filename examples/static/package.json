@@ -5,7 +5,8 @@
   "type": "module",
   "dependencies": {
     "@pracht/adapter-static": "workspace:*",
-    "@pracht/core": "workspace:*"
+    "@pracht/core": "workspace:*",
+    "@pracht/sitemap": "workspace:*"
   },
   "devDependencies": {
     "@pracht/cli": "workspace:*",

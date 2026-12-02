@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { prachtOpenApi } from "@pracht/openapi/vite";
+import { sitemap } from "@pracht/sitemap/vite";
 import { pracht } from "@pracht/vite-plugin";
 
 type DeployTarget = "cloudflare" | "node" | "vercel";
@@ -29,6 +30,11 @@ export default defineConfig(async () => {
       prachtOpenApi({
         info: { title: "Pracht Pages Example API", version: "1.0.0" },
         ui: "scalar",
+      }),
+      sitemap({
+        origin: "https://example.com",
+        include: "/src/sitemap-paths.ts",
+        maxUrlsPerFile: 5,
       }),
     ],
   };

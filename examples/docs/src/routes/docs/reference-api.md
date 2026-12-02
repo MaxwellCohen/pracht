@@ -267,6 +267,7 @@ The middleware commits only when the session changed.
 | `@pracht/content` | `defineCollection`, `llmsTxtArtifacts`, `rawContentArtifacts`, `parseFrontmatter` | [Content collections](/docs/content) |
 | `@pracht/markdown` | `defineMarkdownCollection` | [Content collections](/docs/content) |
 | `@pracht/openapi` | `defineOpenApi`, `getOpenApiDescriptor`, `generateOpenApiDocument`, `createOpenApiUiHtml` | [OpenAPI](/docs/openapi) |
+| `@pracht/sitemap` | `sitemap` (from `@pracht/sitemap/vite`) | [Sitemap](/docs/sitemap) |
 | `@pracht/query` | `createQueryRoot`, `getQueryClient`, `@pracht/query/root` | [TanStack Query](/docs/recipes/tanstack-query) |
 | `@pracht/session` | See [Sessions](#sessions) | [Authentication](/docs/recipes/auth) |
 | `@pracht/capabilities` | `defineCapability` | [Capabilities](/docs/capabilities) |

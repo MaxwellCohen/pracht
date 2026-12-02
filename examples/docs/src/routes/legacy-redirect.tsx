@@ -18,7 +18,7 @@ import { redirect, type LoaderArgs } from "@pracht/core";
  * that absorbed it and simply lands at the top, which is the intended outcome —
  * the surrounding content moved, so a stale anchor has nothing to point at.
  *
- * These routes are excluded from `sitemap.xml` (see `vite-plugin-sitemap.ts`)
+ * These routes are excluded from `sitemap.xml` (see `exclude` in `vite.config.ts`)
  * and never enter `llms.txt`, which is generated from the Markdown collection
  * and so only ever sees real `.md` pages.
  */

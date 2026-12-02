@@ -286,6 +286,11 @@ export interface PrachtServerEntry {
     | { artifacts?: GeneratedArtifact[]; warnings?: GeneratedWarning[] }
     | undefined
     | Promise<{ artifacts?: GeneratedArtifact[]; warnings?: GeneratedWarning[] } | undefined>;
+  /** Present only when `@pracht/sitemap`'s plugin is installed. */
+  generatePrachtSitemapArtifacts?: () =>
+    | { artifacts?: GeneratedArtifact[]; warnings?: GeneratedWarning[] }
+    | undefined
+    | Promise<{ artifacts?: GeneratedArtifact[]; warnings?: GeneratedWarning[] } | undefined>;
   /** Netlify's post-build step, exported from its generated entry. */
   finalizePrachtBuild?: (context: { clientDir: string; root: string }) => unknown;
   // Static export.

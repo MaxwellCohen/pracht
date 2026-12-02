@@ -23,6 +23,7 @@ const RUNTIME_PACKAGES = [
   "openapi",
   "query",
   "session",
+  "sitemap",
 ];
 const TOOL_PACKAGES = ["cli", "preact-ssr-precompile", "test", "vite-plugin"];
 
