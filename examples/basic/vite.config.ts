@@ -70,6 +70,7 @@ export default defineConfig(async () => {
       sitemap({
         origin: "https://example.com",
         exclude: ["/dashboard", "/settings", "/welcome"],
+        include: "/src/sitemap-paths.ts",
       }),
     ],
   };

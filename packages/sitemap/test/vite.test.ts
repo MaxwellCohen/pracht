@@ -11,6 +11,8 @@ describe("sitemap options", () => {
   it("normalizes the origin and defaults exclude", () => {
     expect(resolvePrachtSitemapOptions({ origin: "https://example.com/" })).toEqual({
       exclude: [],
+      include: [],
+      includeModule: null,
       origin: "https://example.com",
     });
   });
@@ -28,6 +30,44 @@ describe("sitemap options", () => {
     expect(() => sitemap({ origin, exclude: ["admin"] })).toThrow(/must start with "\/"/);
     expect(() => sitemap({ origin, exclude: [""] })).toThrow(/empty string/);
     expect(() => sitemap({ origin, exclude: "/admin" as never })).toThrow(/array/);
+  });
+});
+
+describe("sitemap include option", () => {
+  const origin = "https://example.com";
+
+  it("accepts literal paths or a module path", () => {
+    expect(resolvePrachtSitemapOptions({ origin, include: ["/a"] })).toMatchObject({
+      include: ["/a"],
+      includeModule: null,
+    });
+    expect(resolvePrachtSitemapOptions({ origin, include: "/src/sitemap-paths.ts" })).toMatchObject(
+      { include: [], includeModule: "/src/sitemap-paths.ts" },
+    );
+  });
+
+  it("rejects functions, bad paths, and bad module paths at creation", () => {
+    expect(() => sitemap({ origin, include: (() => ["/a"]) as never })).toThrow(/functions cannot/);
+    expect(() => sitemap({ origin, include: 5 as never })).toThrow(/array of paths or a module/);
+    expect(() => sitemap({ origin, include: ["a"] })).toThrow(/Invalid sitemap include path "a"/);
+    expect(() => sitemap({ origin, include: ["/a?x=1"] })).toThrow(/Invalid sitemap include/);
+    expect(() => sitemap({ origin, include: "src/p.ts" })).toThrow(
+      /Invalid sitemap include module/,
+    );
+  });
+
+  it("imports the module into the server module", async () => {
+    const plugin = sitemap({ origin, include: "/src/sitemap-paths.ts" });
+    const result = await hookHandler(plugin.transform).call(
+      {} as never,
+      "const resolvedApp = {}; const registry = {};",
+      "\0virtual:pracht/server",
+    );
+    const code = typeof result === "string" ? result : result?.code;
+    expect(code).toContain(
+      'import * as __prachtSitemapIncludeModule from "/src/sitemap-paths.ts";',
+    );
+    expect(code).toContain("includeModule: { module: __prachtSitemapIncludeModule");
   });
 });
 

@@ -21,6 +21,11 @@ test("GET /sitemap.xml lists every concrete page in stable order", async ({ requ
   expect(locs).toEqual([...locs].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)));
 });
 
+test("paths from the include module are listed", async ({ request }) => {
+  const body = await (await request.get("/sitemap.xml")).text();
+  expect(body).toContain("<loc>https://example.com/extra/from-module</loc>");
+});
+
 test("the sitemap endpoint allows only safe read methods", async ({ request }) => {
   const head = await request.head("/sitemap.xml");
   expect(head.status()).toBe(200);

@@ -24,9 +24,27 @@ export default defineConfig({
 - `pracht dev` serves `/sitemap.xml` live, so new routes show up without a restart.
 - `pracht build` writes `dist/client/sitemap.xml` for every adapter, including static export.
 
-The file lists every concrete page: static routes plus the `getStaticPaths()` pages of SSG and ISG routes. Dynamic SSR and SPA routes have no enumerable paths and are left out. Entries are sorted and de-duplicated, with no cap.
+The file lists every concrete page: static routes plus the `getStaticPaths()` pages of SSG and ISG routes. Instances of dynamic SSR and SPA routes cannot be enumerated, so [add them with `include`](#add-pages-the-routes-cannot-list). Entries are sorted and de-duplicated, with no cap.
 
 URLs are your origin, your Vite `base`, and the page path, spelled the way the page is served under `pracht({ trailingSlash })`.
+
+## Add pages the routes cannot list
+
+`include` adds paths yourself, either as a list or as a module path starting at your project root:
+
+```ts [vite.config.ts]
+sitemap({ origin: "https://example.com", include: "/src/sitemap-paths.ts" });
+```
+
+```ts [src/sitemap-paths.ts]
+export default async function () {
+  return (await db.products.list()).map((product) => `/products/${product.slug}`);
+}
+```
+
+The default export is a `string[]` or a function returning one, so it can query a database or CMS. It runs on the server on each dev request and at build time. Paths start with `/` and carry no origin, query, or hash. A function cannot be passed in `vite.config.ts`.
+
+Included paths are merged with the route pages and go through `exclude`, de-duplication, sorting, base, and trailing-slash handling.
 
 ## Leave pages out
 

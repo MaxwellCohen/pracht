@@ -168,6 +168,80 @@ describe("buildSitemapXml", () => {
   });
 });
 
+describe("include", () => {
+  const base = () => ({
+    routes: createApp().routes,
+    registry: createRegistry(),
+    origin: "https://example.com",
+  });
+  const locs = (xml: string) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+
+  it("merges literal paths, deduped and sorted with the graph", async () => {
+    const xml = await buildSitemapXml({
+      ...base(),
+      include: ["/users/42", "/about", "/__pracht/extra"],
+    });
+    expect(locs(xml)).toEqual([
+      "https://example.com/",
+      "https://example.com/__pracht/extra",
+      "https://example.com/about",
+      "https://example.com/blog/a%26b",
+      "https://example.com/blog/hello-world",
+      "https://example.com/dashboard",
+      "https://example.com/dashboard/billing",
+      "https://example.com/users/42",
+    ]);
+  });
+
+  it("applies exclude to included paths", async () => {
+    const xml = await buildSitemapXml({
+      ...base(),
+      include: ["/users/42", "/users/43"],
+      exclude: ["/users/43"],
+    });
+    expect(xml).toContain("/users/42<");
+    expect(xml).not.toContain("/users/43");
+  });
+
+  it("reads a module default export, array or function", async () => {
+    const fromArray = await buildSitemapXml({
+      ...base(),
+      includeModule: { module: { default: ["/a"] }, path: "/src/p.ts" },
+    });
+    expect(fromArray).toContain("https://example.com/a<");
+    const fromFunction = await buildSitemapXml({
+      ...base(),
+      include: ["/b"],
+      includeModule: { module: { default: async () => ["/a"] }, path: "/src/p.ts" },
+    });
+    expect(fromFunction).toContain("https://example.com/a<");
+    expect(fromFunction).toContain("https://example.com/b<");
+  });
+
+  it("names the bad value and module in errors", async () => {
+    await expect(buildSitemapXml({ ...base(), include: ["no-slash"] })).rejects.toThrow(
+      /Invalid sitemap include path "no-slash"/,
+    );
+    for (const bad of ["https://x.com/a", "/a?b=1", "/a#b", 5]) {
+      await expect(
+        buildSitemapXml({
+          ...base(),
+          includeModule: { module: { default: [bad] }, path: "/src/p.ts" },
+        }),
+      ).rejects.toThrow(/Invalid sitemap include path .* in the include module "\/src\/p\.ts"/);
+    }
+    await expect(
+      buildSitemapXml({ ...base(), includeModule: { module: {}, path: "/src/p.ts" } }),
+    ).rejects.toThrow(/"\/src\/p\.ts" has no default export/);
+    await expect(
+      buildSitemapXml({
+        ...base(),
+        includeModule: { module: { default: () => "/a" }, path: "/src/p.ts" },
+      }),
+    ).rejects.toThrow(/must be an array of paths/);
+  });
+});
+
 describe("serializeSitemapXml", () => {
   it("escapes XML in <loc>", () => {
     expect(serializeSitemapXml(["https://example.com/?a=1&b=<2>"])).toContain(

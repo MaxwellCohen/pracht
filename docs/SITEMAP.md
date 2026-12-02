@@ -21,6 +21,13 @@ plugins: [pracht({ adapter }), sitemap({ origin: "https://example.com", exclude:
   The matcher is reimplemented in the package so core's public API stays
   unchanged.
 
+- `include` adds pages the graph cannot enumerate: a literal `string[]`
+  (validated when `sitemap()` is called) or a root-relative module path whose
+  default export is a `string[]` or a function returning one. A function passed
+  in `vite.config.ts` is rejected because it cannot be serialized into the
+  server module. Each path must start with `/` and have no origin, query, or
+  hash.
+
 There is no `changeFrequency`, `priority`, or `lastmod`.
 
 ## Entries
@@ -31,6 +38,14 @@ dynamic routes. Dynamic SSR/SPA routes, framework-reserved paths (`_pracht`,
 `__pracht` segments), and paths that match `exclude` are skipped. A
 `getStaticPaths()` that throws skips its route, as in `llms.txt`. There is no
 cap, and like `llms.txt` it does not filter redirect-only routes: exclude them.
+
+`include` paths are merged in before `exclude`, so exclusion applies to them,
+but they skip the reserved-path filter and the dynamic-route rule. The module
+form is imported by the injected generator
+(`import * as __prachtSitemapIncludeModule from "<path>"`), so it runs
+server-side through Vite's module graph: dev edits show on the next request.
+Results are validated at generation time, and errors name the bad value and the
+module path.
 
 Paths are deduped and sorted by code unit, so the file is byte-stable. Each URL
 is `origin + withBase(applyTrailingSlash(path))`, taking the Vite `base` and the

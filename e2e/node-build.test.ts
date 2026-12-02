@@ -185,6 +185,7 @@ test("pracht build emits a deployable Node server entry", async () => {
     expect(sitemapXml).toContain("<loc>https://example.com/</loc>");
     expect(sitemapXml).toContain("<loc>https://example.com/products/1</loc>");
     expect(sitemapXml).toContain("<loc>https://example.com/products/3</loc>");
+    expect(sitemapXml).toContain("<loc>https://example.com/extra/from-module</loc>");
     expect(sitemapXml).not.toContain("/products/:productId");
     expect(sitemapXml).not.toContain("/dashboard");
     expect(sitemapXml).not.toContain("/settings");

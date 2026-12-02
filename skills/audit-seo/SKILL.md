@@ -103,6 +103,8 @@ add `sitemap({ origin: "https://<domain>", exclude: [...] })` from
 - It lists static routes and the `getStaticPaths()` pages of SSG/ISG routes,
   in the app's canonical trailing-slash spelling. Dynamic SSR/SPA routes are
   skipped.
+- Pages no route can enumerate (SSR/SPA instances) go in `include`: literal
+  paths, or a module path whose default export returns `string[]`.
 - Put non-indexable routes in `exclude` (`*` = one segment, trailing `**` = the
   rest): routes under auth middleware, redirect-only routes, and routes
   declaring `robots`/`noindex` meta. Indexability, not `prefetch`, decides.

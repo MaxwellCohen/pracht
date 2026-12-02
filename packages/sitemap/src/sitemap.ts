@@ -17,6 +17,48 @@ export interface BuildSitemapXmlOptions {
    * matches the rest. Reserved `_pracht` / `__pracht` paths are always omitted.
    */
   exclude?: readonly string[];
+  /** Extra route paths to list, merged with the graph's. */
+  include?: readonly string[];
+  /**
+   * An imported `include` module and its root-relative path. Its default export
+   * is a `string[]` or a function returning one, read each time the sitemap is built.
+   */
+  includeModule?: { module: unknown; path: string };
+}
+
+/** Throws unless every value is a root-relative path without origin, query, or hash. */
+export function validateIncludePaths(values: unknown, source: string): string[] {
+  if (!Array.isArray(values)) {
+    throw new TypeError(`${source} must be an array of paths, got ${JSON.stringify(values)}.`);
+  }
+  for (const value of values) {
+    if (
+      typeof value !== "string" ||
+      !value.startsWith("/") ||
+      value.startsWith("//") ||
+      /[?#]/.test(value)
+    ) {
+      throw new TypeError(
+        `Invalid sitemap include path ${JSON.stringify(value)} in ${source}: expected a path starting with "/", without origin, query, or hash.`,
+      );
+    }
+  }
+  return values as string[];
+}
+
+async function resolveIncludePaths(options: BuildSitemapXmlOptions): Promise<string[]> {
+  const paths = options.include ? validateIncludePaths(options.include, "sitemap() include") : [];
+  const loaded = options.includeModule;
+  if (!loaded) return paths;
+  const source = `the include module ${JSON.stringify(loaded.path)}`;
+  const exported = (loaded.module as { default?: unknown } | undefined)?.default;
+  if (exported === undefined) {
+    throw new TypeError(
+      `${source} has no default export: export a string[] or a function returning one.`,
+    );
+  }
+  const values = typeof exported === "function" ? await exported() : exported;
+  return [...paths, ...validateIncludePaths(values, `${source} default export`)];
 }
 
 // Segments pracht reserves for its own endpoints; they are plumbing, not pages.
@@ -117,11 +159,14 @@ async function collectPagePaths(
   routes: readonly ResolvedRoute[],
   registry: ModuleRegistry | undefined,
   isExcluded: (path: string) => boolean,
+  included: readonly string[],
 ): Promise<string[]> {
   const paths = new Set<string>();
   const add = (path: string) => {
     if (!isReservedPath(path) && !isExcluded(path)) paths.add(path);
   };
+  // `include` is explicit, so it skips the reserved-path filter.
+  for (const path of included) if (!isExcluded(path)) paths.add(path);
 
   for (const route of routes) {
     if (!isDynamicRoute(route)) {
@@ -165,7 +210,8 @@ export function serializeSitemapXml(urls: readonly string[]): string {
 export async function buildSitemapXml(options: BuildSitemapXmlOptions): Promise<string> {
   const origin = normalizeOrigin(options.origin);
   const isExcluded = createExcludeMatcher(options.exclude);
-  const paths = await collectPagePaths(options.routes, options.registry, isExcluded);
+  const included = await resolveIncludePaths(options);
+  const paths = await collectPagePaths(options.routes, options.registry, isExcluded, included);
   // Paths come from the route table, so they carry no deploy base. URLs take
   // the trailing-slash spelling the pages are served with.
   return serializeSitemapXml(paths.map((path) => `${origin}${withBase(applyTrailingSlash(path))}`));
