@@ -58,6 +58,54 @@ export interface PrachtLlmsTxtOptions {
   maxPagesPerRoute?: number;
 }
 
+export interface PrachtRobotsRule {
+  /** Crawlers the group applies to. Defaults to `"*"`. */
+  userAgent?: string | string[];
+  allow?: string | string[];
+  disallow?: string | string[];
+  /** Seconds between requests; not honoured by every crawler. */
+  crawlDelay?: number;
+}
+
+export interface PrachtRobotsOptions {
+  /** Defaults to one group that allows every crawler everything. */
+  rules?: PrachtRobotsRule | PrachtRobotsRule[];
+  /**
+   * Absolute sitemap URL(s). Defaults to `<sitemap.origin>/sitemap.xml` when
+   * the `sitemap` option is enabled.
+   */
+  sitemap?: string | string[];
+  /** Preferred host, emitted as a `Host:` line. */
+  host?: string;
+}
+
+export type PrachtSitemapChangeFrequency =
+  | "always"
+  | "hourly"
+  | "daily"
+  | "weekly"
+  | "monthly"
+  | "yearly"
+  | "never";
+
+export interface PrachtSitemapOptions {
+  /** Absolute http(s) origin prepended to every path, e.g. `https://example.com`. */
+  origin: string;
+  /**
+   * Path patterns to leave out, using the same segment globs as
+   * `llmsTxt.exclude` (`*` = one segment, trailing `**` = the rest).
+   *
+   * ```ts
+   * sitemap: { origin: "https://example.com", exclude: ["/dashboard", "/admin/**"] }
+   * ```
+   */
+  exclude?: string[];
+  /** Written to every entry. */
+  changeFrequency?: PrachtSitemapChangeFrequency;
+  /** Written to every entry; a number from 0 to 1. */
+  priority?: number;
+}
+
 /**
  * Optional client-router features, compiled out of the client bundle when
  * disabled. `prefetch`, `navigationGuards`, and `accessibleNavigation`
@@ -213,6 +261,19 @@ export interface PrachtPluginOptions {
    */
   llmsTxt?: false | PrachtLlmsTxtOptions;
   /**
+   * Opt into emitting a robots.txt file. `pracht build` writes
+   * `dist/client/robots.txt` and the dev server serves `/robots.txt` live.
+   * `robots: {}` allows every crawler everything. Disabled by default.
+   */
+  robots?: false | PrachtRobotsOptions;
+  /**
+   * Opt into emitting a sitemap.xml file listing every concrete page path
+   * (static routes plus `getStaticPaths()` instances of SSG/ISG routes).
+   * `pracht build` writes `dist/client/sitemap.xml` and the dev server serves
+   * `/sitemap.xml` live. Disabled by default.
+   */
+  sitemap?: false | PrachtSitemapOptions;
+  /**
    * Publish `<path>.md` next to every SSG page whose route has a static
    * `markdown` string export and no middleware, link it from the page's
    * `<head>` and from llms.txt, and serve `/<path>.md` in `pracht dev`. The
@@ -276,6 +337,8 @@ const DEFAULTS: ResolvedPrachtPluginOptions = {
   precompileSsrJsx: false,
   envSafety: {},
   llmsTxt: false,
+  robots: false,
+  sitemap: false,
   markdownFiles: true,
   devPageTools: true,
   trailingSlash: "ignore",
@@ -292,6 +355,12 @@ export function resolveOptions(options: PrachtPluginOptions): ResolvedPrachtPlug
   // spread over the `false` default — treat it as disabled, not invalid.
   if (resolved.llmsTxt === undefined) {
     resolved.llmsTxt = false;
+  }
+  if (resolved.robots === undefined) {
+    resolved.robots = false;
+  }
+  if (resolved.sitemap === undefined) {
+    resolved.sitemap = false;
   }
   if (resolved.devPageTools === undefined) {
     resolved.devPageTools = true;
@@ -338,6 +407,8 @@ export function resolveOptions(options: PrachtPluginOptions): ResolvedPrachtPlug
   }
   validateBudgets(resolved.budgets);
   validateLlmsTxt(resolved.llmsTxt);
+  validateRobots(resolved.robots);
+  validateSitemap(resolved.sitemap);
   return resolved;
 }
 
@@ -395,6 +466,116 @@ function validateLlmsTxt(llmsTxt: false | PrachtLlmsTxtOptions): void {
         `pracht({ llmsTxt: { maxPagesPerRoute } }) expects a non-negative integer (0 lists every page), got ${JSON.stringify(value)}.`,
       );
     }
+  }
+}
+
+function isAbsoluteHttpUrl(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function toList<T>(value: T | T[] | undefined): T[] {
+  if (value === undefined) return [];
+  return Array.isArray(value) ? value : [value];
+}
+
+function assertSingleLineStrings(option: string, value: unknown): void {
+  for (const entry of toList(value)) {
+    if (typeof entry !== "string" || entry === "" || /[\r\n]/.test(entry)) {
+      throw new Error(
+        `pracht({ ${option} }) expects non-empty single-line strings, got ${JSON.stringify(entry)}.`,
+      );
+    }
+  }
+}
+
+function validateRobots(robots: false | PrachtRobotsOptions): void {
+  if (robots === false) return;
+  if (typeof robots !== "object" || robots === null || Array.isArray(robots)) {
+    throw new Error("pracht({ robots }) expects false or an options object.");
+  }
+  for (const rule of toList(robots.rules)) {
+    if (typeof rule !== "object" || rule === null || Array.isArray(rule)) {
+      throw new Error(
+        `pracht({ robots: { rules } }) expects rule objects such as { userAgent: "*", disallow: "/admin" }, got ${JSON.stringify(rule)}.`,
+      );
+    }
+    assertSingleLineStrings("robots: { rules: { userAgent } }", rule.userAgent);
+    assertSingleLineStrings("robots: { rules: { allow } }", rule.allow);
+    assertSingleLineStrings("robots: { rules: { disallow } }", rule.disallow);
+    if (
+      rule.crawlDelay !== undefined &&
+      (typeof rule.crawlDelay !== "number" ||
+        !Number.isFinite(rule.crawlDelay) ||
+        rule.crawlDelay < 0)
+    ) {
+      throw new Error(
+        `pracht({ robots: { rules: { crawlDelay } } }) expects a non-negative number, got ${JSON.stringify(rule.crawlDelay)}.`,
+      );
+    }
+  }
+  if (robots.host !== undefined) assertSingleLineStrings("robots: { host }", robots.host);
+  for (const sitemap of toList(robots.sitemap)) {
+    if (!isAbsoluteHttpUrl(sitemap) || /[\r\n]/.test(sitemap)) {
+      throw new Error(
+        `pracht({ robots: { sitemap } }) expects absolute http(s) URLs such as "https://example.com/sitemap.xml", got ${JSON.stringify(sitemap)}.`,
+      );
+    }
+  }
+}
+
+const SITEMAP_CHANGE_FREQUENCIES = new Set<unknown>([
+  "always",
+  "hourly",
+  "daily",
+  "weekly",
+  "monthly",
+  "yearly",
+  "never",
+]);
+
+function validateSitemap(sitemap: false | PrachtSitemapOptions): void {
+  if (sitemap === false) return;
+  if (typeof sitemap !== "object" || sitemap === null || Array.isArray(sitemap)) {
+    throw new Error("pracht({ sitemap }) expects false or an options object.");
+  }
+  if (!isAbsoluteHttpUrl(sitemap.origin)) {
+    throw new Error(
+      `pracht({ sitemap: { origin } }) expects an absolute http(s) URL such as "https://example.com", got ${JSON.stringify(sitemap.origin)}.`,
+    );
+  }
+  if (
+    sitemap.exclude !== undefined &&
+    (!Array.isArray(sitemap.exclude) ||
+      sitemap.exclude.some((pattern) => typeof pattern !== "string"))
+  ) {
+    throw new Error(
+      `pracht({ sitemap: { exclude } }) expects an array of path patterns, got ${JSON.stringify(sitemap.exclude)}.`,
+    );
+  }
+  if (
+    sitemap.changeFrequency !== undefined &&
+    !SITEMAP_CHANGE_FREQUENCIES.has(sitemap.changeFrequency)
+  ) {
+    throw new Error(
+      `pracht({ sitemap: { changeFrequency } }) expects one of ${[...SITEMAP_CHANGE_FREQUENCIES].join(", ")}, got ${JSON.stringify(sitemap.changeFrequency)}.`,
+    );
+  }
+  if (
+    sitemap.priority !== undefined &&
+    (typeof sitemap.priority !== "number" ||
+      !Number.isFinite(sitemap.priority) ||
+      sitemap.priority < 0 ||
+      sitemap.priority > 1)
+  ) {
+    throw new Error(
+      `pracht({ sitemap: { priority } }) expects a number from 0 to 1, got ${JSON.stringify(sitemap.priority)}.`,
+    );
   }
 }
 

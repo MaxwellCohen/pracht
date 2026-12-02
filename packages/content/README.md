@@ -20,6 +20,7 @@ import {
   defineCollection,
   llmsTxtArtifacts,
   rawContentArtifacts,
+  sitemapArtifacts,
 } from "@pracht/content";
 
 export const docs = defineCollection({
@@ -44,6 +45,7 @@ export const docs = defineCollection({
       origin: "https://example.com",
       sections: [{ heading: "Docs", match: "/docs" }],
     }),
+    sitemapArtifacts({ origin: "https://example.com", lastModifiedField: "updated" }),
   ],
 });
 ```
@@ -294,6 +296,13 @@ Frontmatter titles are escaped when used as Markdown link labels, and YAML line
 breaks in titles or descriptions are folded so each document remains one
 summary entry. Link destinations escape parentheses and backslashes so valid
 route characters cannot terminate the generated URL early.
+
+`sitemapArtifacts({ origin })` writes `/sitemap.xml` (or `path`) with one URL per
+document. `lastModifiedField` reads a frontmatter date as `<lastmod>`,
+`changeFrequency` and `priority` apply to every URL, and `filter(document)`
+drops documents. For localized collections each URL lists every language
+variant as an `hreflang` alternate. It is separate from Pracht's core
+`sitemap` option; enabling both at `/sitemap.xml` fails the build.
 
 `@pracht/content/capabilities` exports `createContentPageCapability()` and
 `createContentSearchCapability()`. They return the `input`, `output`, and `run`

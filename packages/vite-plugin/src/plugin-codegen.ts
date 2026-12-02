@@ -14,6 +14,7 @@ import { ROUTE_CSS_CONTENT_TOKEN, ROUTE_CSS_MANIFEST_TOKEN } from "./plugin-serv
 import {
   resolveOptions,
   type PrachtPluginOptions,
+  type PrachtRobotsOptions,
   type ResolvedPrachtPluginOptions,
 } from "./plugin-options.ts";
 import {
@@ -649,6 +650,8 @@ export function createPrachtServerModuleSource(
       };
   const adapter = resolved.adapter;
   const llmsTxtConfig = resolveLlmsTxtConfig(resolved, buildOptions.root);
+  const robotsConfig = resolveRobotsConfig(resolved, buildOptions.base);
+  const sitemapConfig = resolveSitemapConfig(resolved);
   const islandsBootstrapRequired = hasWebmcpCapabilities(resolved, buildOptions.root);
 
   // The adapter tells us what extra imports it needs (e.g. handlePrachtRequest).
@@ -661,6 +664,12 @@ export function createPrachtServerModuleSource(
     : 'import { resolveApp, resolveApiRoutes, prerenderApp, prerenderMarkdown } from "@pracht/core/server";';
   if (llmsTxtConfig) {
     prachtImports += '\nimport { buildLlmsTxt } from "@pracht/core/server";';
+  }
+  if (robotsConfig) {
+    prachtImports += '\nimport { buildRobotsTxt } from "@pracht/core/server";';
+  }
+  if (sitemapConfig) {
+    prachtImports += '\nimport { buildSitemapXml } from "@pracht/core/server";';
   }
 
   const appImport = isPagesMode
@@ -796,6 +805,23 @@ export function createPrachtServerModuleSource(
           "  buildLlmsTxt({ ...llmsTxtConfig, ...overrides, apiRoutes, app: resolvedApp, registry });",
         ]
       : []),
+    ...(robotsConfig
+      ? [
+          "// robots.txt: `pracht build` writes it to dist/client/robots.txt; the dev",
+          "// SSR middleware serves it at /robots.txt.",
+          `const robotsConfig = ${JSON.stringify(robotsConfig)};`,
+          "export const generateRobotsTxt = () => buildRobotsTxt(robotsConfig);",
+        ]
+      : []),
+    ...(sitemapConfig
+      ? [
+          "// sitemap.xml generated from the resolved app graph; `pracht build` writes it",
+          "// to dist/client/sitemap.xml and the dev SSR middleware serves /sitemap.xml.",
+          `const sitemapConfig = ${JSON.stringify(sitemapConfig)};`,
+          "export const generateSitemapXml = () =>",
+          "  buildSitemapXml({ ...sitemapConfig, app: resolvedApp, registry });",
+        ]
+      : []),
     "",
   ];
 
@@ -893,6 +919,53 @@ function resolveLlmsTxtConfig(
   if (resolved.llmsTxt.maxPagesPerRoute !== undefined) {
     config.maxPagesPerRoute = resolved.llmsTxt.maxPagesPerRoute;
   }
+  return config;
+}
+
+interface ResolvedRobotsConfig {
+  rules?: PrachtRobotsOptions["rules"];
+  sitemap?: string[];
+  host?: string;
+}
+
+/**
+ * The `Sitemap:` line defaults to the generated sitemap's URL, which carries
+ * the deploy base like every other file in `dist/client`.
+ */
+function resolveRobotsConfig(
+  resolved: ResolvedPrachtPluginOptions,
+  base = "/",
+): ResolvedRobotsConfig | null {
+  if (!resolved.robots) return null;
+  const config: ResolvedRobotsConfig = {};
+  if (resolved.robots.rules !== undefined) config.rules = resolved.robots.rules;
+  if (resolved.robots.host !== undefined) config.host = resolved.robots.host;
+  if (resolved.robots.sitemap !== undefined) {
+    config.sitemap = Array.isArray(resolved.robots.sitemap)
+      ? resolved.robots.sitemap
+      : [resolved.robots.sitemap];
+  } else if (resolved.sitemap) {
+    const basePath = base.endsWith("/") ? base : `${base}/`;
+    config.sitemap = [`${resolved.sitemap.origin.replace(/\/+$/, "")}${basePath}sitemap.xml`];
+  }
+  return config;
+}
+
+interface ResolvedSitemapConfig {
+  origin: string;
+  exclude?: string[];
+  changeFrequency?: string;
+  priority?: number;
+}
+
+function resolveSitemapConfig(resolved: ResolvedPrachtPluginOptions): ResolvedSitemapConfig | null {
+  if (!resolved.sitemap) return null;
+  const config: ResolvedSitemapConfig = { origin: resolved.sitemap.origin };
+  if (resolved.sitemap.exclude?.length) config.exclude = resolved.sitemap.exclude;
+  if (resolved.sitemap.changeFrequency !== undefined) {
+    config.changeFrequency = resolved.sitemap.changeFrequency;
+  }
+  if (resolved.sitemap.priority !== undefined) config.priority = resolved.sitemap.priority;
   return config;
 }
 

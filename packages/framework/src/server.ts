@@ -167,6 +167,14 @@ export type {
 } from "./testing-capabilities.ts";
 export { buildLlmsTxt } from "./llms-txt.ts";
 export type { BuildLlmsTxtOptions, LlmsTxtSection } from "./llms-txt.ts";
+export { buildRobotsTxt } from "./robots-txt.ts";
+export type { BuildRobotsTxtOptions, RobotsRule } from "./robots-txt.ts";
+export { buildSitemapXml, serializeSitemapXml } from "./sitemap-xml.ts";
+export type {
+  BuildSitemapXmlOptions,
+  SitemapChangeFrequency,
+  SitemapXmlEntry,
+} from "./sitemap-xml.ts";
 export {
   buildStaticFallbackHtml,
   describeRenderError,

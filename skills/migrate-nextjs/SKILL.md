@@ -80,6 +80,7 @@ automatic**:
 | `app/api/*/route.ts` | `src/api/*.ts` with `GET`/`POST` exports | Auto-discovered, no manifest entry |
 | `generateStaticParams` | `getStaticPaths()` export | Returns `RouteParams[]` of param objects |
 | `generateMetadata` | `head()` export | Returns `{ title, meta }` |
+| `app/robots.ts` / `app/sitemap.ts` | `robots` / `sitemap` options of `pracht()` (`sitemap.origin` required) | The sitemap lists static routes and `getStaticPaths()` pages itself; use `exclude`. Docs: `/docs/robots`, `/docs/sitemap` |
 | Server Components | `loader()` export | Data fetching moves to the loader; the component is a Preact component |
 | `useEffect` + `fetch`, SWR, or client queries for page data | `loader()` export | Loader data and the route's code load together on navigation; a mount-time fetch waits for the code. `Promise.all` independent calls; `defer()` only secondary content |
 | `"use server"` actions | API routes + `<Form>` / `fetch` | Mutations move to `src/api/*`; return `Response` objects |

@@ -252,6 +252,207 @@ export function llmsTxtArtifacts<TFrontmatter extends Record<string, unknown>, T
   };
 }
 
+export type SitemapChangeFrequency =
+  | "always"
+  | "hourly"
+  | "daily"
+  | "weekly"
+  | "monthly"
+  | "yearly"
+  | "never";
+
+export interface SitemapArtifactsOptions<
+  TFrontmatter extends Record<string, unknown> = Record<string, unknown>,
+  TCompiled = unknown,
+> {
+  /** Absolute http(s) site origin, optionally with a base path, prefixed to every document path. */
+  origin: string;
+  /** Artifact path of the sitemap. Defaults to `/sitemap.xml`. */
+  path?: string;
+  /**
+   * Frontmatter field read as each URL's `lastmod`, as a date string or a
+   * `Date`. Omitted from a URL whose field is absent or not a valid date.
+   */
+  lastModifiedField?: string;
+  /** Written to every URL. */
+  changeFrequency?: SitemapChangeFrequency;
+  /** Written to every URL; a number from 0 to 1. */
+  priority?: number;
+  /** Return false to leave a document out. */
+  filter?: (document: ContentDocument<TFrontmatter, TCompiled>) => boolean;
+}
+
+const SITEMAP_CHANGE_FREQUENCIES = new Set<unknown>([
+  "always",
+  "hourly",
+  "daily",
+  "weekly",
+  "monthly",
+  "yearly",
+  "never",
+]);
+
+/**
+ * Opt-in sitemap.xml artifact with one `<url>` per document. Documents of a
+ * localized collection are grouped by `id`, and each URL lists every locale
+ * variant as an `xhtml:link rel="alternate"`. Pair it with the core
+ * `pracht({ sitemap })` option only when they emit different paths: both
+ * writing `/sitemap.xml` fails the build.
+ */
+export function sitemapArtifacts<TFrontmatter extends Record<string, unknown>, TCompiled>(
+  options: SitemapArtifactsOptions<TFrontmatter, TCompiled>,
+): ContentArtifactGenerator<TFrontmatter, TCompiled> {
+  assertOptionsObject(options, "sitemapArtifacts");
+  if (options.origin === undefined || options.origin === "") {
+    throw new TypeError(
+      'sitemapArtifacts() requires an `origin`, for example `{ origin: "https://example.com" }`.',
+    );
+  }
+  const origin = normalizeOrigin(options.origin, "sitemapArtifacts") as string;
+  const path = options.path ?? "/sitemap.xml";
+  if (typeof path !== "string") {
+    throw new TypeError(
+      'sitemapArtifacts() `path` must be an artifact path string such as "/sitemap.xml".',
+    );
+  }
+  assertDistinctArtifactPaths([["path", path]], "sitemapArtifacts");
+  if (
+    options.lastModifiedField !== undefined &&
+    (typeof options.lastModifiedField !== "string" || !options.lastModifiedField)
+  ) {
+    throw new TypeError("sitemapArtifacts() `lastModifiedField` must be a frontmatter field name.");
+  }
+  if (
+    options.changeFrequency !== undefined &&
+    !SITEMAP_CHANGE_FREQUENCIES.has(options.changeFrequency)
+  ) {
+    throw new TypeError(
+      `sitemapArtifacts() \`changeFrequency\` must be one of ${[...SITEMAP_CHANGE_FREQUENCIES].join(", ")}, received ${JSON.stringify(options.changeFrequency)}.`,
+    );
+  }
+  if (
+    options.priority !== undefined &&
+    (typeof options.priority !== "number" ||
+      !Number.isFinite(options.priority) ||
+      options.priority < 0 ||
+      options.priority > 1)
+  ) {
+    throw new TypeError(
+      `sitemapArtifacts() \`priority\` must be a number from 0 to 1, received ${JSON.stringify(options.priority)}.`,
+    );
+  }
+  if (options.filter !== undefined && typeof options.filter !== "function") {
+    throw new TypeError(
+      "sitemapArtifacts() `filter` must be a function that returns false to leave a document out.",
+    );
+  }
+
+  return ({ documents }) => {
+    const included = options.filter
+      ? documents.filter((document) => options.filter!(document))
+      : documents;
+
+    // Variants of one document share an `id` across locales. A document without
+    // a locale is its own group, so a collection without `locales` never emits
+    // alternates.
+    const groups = new Map<string, ContentDocument<TFrontmatter, TCompiled>[]>();
+    for (const document of included) {
+      const key = document.locale === undefined ? `\0${document.path}` : document.id;
+      const group = groups.get(key);
+      if (group) group.push(document);
+      else groups.set(key, [document]);
+    }
+
+    const entries: SitemapEntry[] = [];
+    for (const group of groups.values()) {
+      const alternates =
+        group.length > 1 && group.every((document) => document.locale !== undefined)
+          ? Object.fromEntries(
+              [...group]
+                .sort((a, b) => compareStrings(a.locale as string, b.locale as string))
+                .map((document) => [document.locale as string, `${origin}${document.path}`]),
+            )
+          : undefined;
+      for (const document of group) {
+        const lastModified = options.lastModifiedField
+          ? lastModifiedValue(document.frontmatter[options.lastModifiedField])
+          : undefined;
+        entries.push({
+          url: `${origin}${document.path}`,
+          ...(lastModified === undefined ? {} : { lastModified }),
+          ...(options.changeFrequency === undefined
+            ? {}
+            : { changeFrequency: options.changeFrequency }),
+          ...(options.priority === undefined ? {} : { priority: options.priority }),
+          ...(alternates ? { alternates } : {}),
+        });
+      }
+    }
+    entries.sort((a, b) => compareStrings(a.url, b.url));
+
+    return {
+      path,
+      source: serializeSitemap(entries),
+      contentType: "application/xml; charset=utf-8",
+    };
+  };
+}
+
+interface SitemapEntry {
+  url: string;
+  lastModified?: string;
+  changeFrequency?: string;
+  priority?: number;
+  alternates?: Record<string, string>;
+}
+
+/** Locale-independent ordering so output is byte-stable across machines. */
+function compareStrings(left: string, right: string): number {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
+
+/** A W3C date or date-time, or undefined when the value is not a valid date. */
+function lastModifiedValue(value: unknown): string | undefined {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? undefined : value.toISOString();
+  }
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const trimmed = value.trim();
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : date.toISOString();
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function serializeSitemap(entries: readonly SitemapEntry[]): string {
+  const hasAlternates = entries.some((entry) => entry.alternates);
+  const blocks = entries.map((entry) => {
+    const lines = [`    <loc>${escapeXml(entry.url)}</loc>`];
+    if (entry.lastModified) lines.push(`    <lastmod>${escapeXml(entry.lastModified)}</lastmod>`);
+    if (entry.changeFrequency) lines.push(`    <changefreq>${entry.changeFrequency}</changefreq>`);
+    if (entry.priority !== undefined) lines.push(`    <priority>${entry.priority}</priority>`);
+    for (const [language, href] of Object.entries(entry.alternates ?? {})) {
+      lines.push(
+        `    <xhtml:link rel="alternate" hreflang="${escapeXml(language)}" href="${escapeXml(href)}" />`,
+      );
+    }
+    return `  <url>\n${lines.join("\n")}\n  </url>`;
+  });
+  const namespaces = hasAlternates
+    ? ' xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"'
+    : ' xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset${namespaces}>\n${blocks.length > 0 ? `${blocks.join("\n")}\n` : ""}</urlset>\n`;
+}
+
 function matchesSection<TFrontmatter extends Record<string, unknown>, TCompiled>(
   document: ContentDocument<TFrontmatter, TCompiled>,
   match: LlmsTxtSection<TFrontmatter, TCompiled>["match"],
@@ -285,7 +486,7 @@ function localeNeutralPath(
   return path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path;
 }
 
-function normalizeOrigin(origin: unknown): string | undefined {
+function normalizeOrigin(origin: unknown, helper = "llmsTxtArtifacts"): string | undefined {
   // `process.env.SITE_URL ?? ""` is a common way to make the origin optional.
   if (origin === undefined || origin === "") return undefined;
   let url: URL | undefined;
@@ -303,7 +504,7 @@ function normalizeOrigin(origin: unknown): string | undefined {
     url.hash
   ) {
     throw new TypeError(
-      `llmsTxtArtifacts() \`origin\` must be an absolute http(s) URL without a query or fragment, for example "https://example.com", received ${JSON.stringify(origin)}.`,
+      `${helper}() \`origin\` must be an absolute http(s) URL without a query or fragment, for example "https://example.com", received ${JSON.stringify(origin)}.`,
     );
   }
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
@@ -366,14 +567,17 @@ function normalizeSections<TFrontmatter extends Record<string, unknown>, TCompil
  * reject a duplicate anyway, but only once the generator runs, naming neither
  * option involved.
  */
-function assertDistinctArtifactPaths(paths: readonly (readonly [string, string])[]): void {
+function assertDistinctArtifactPaths(
+  paths: readonly (readonly [string, string])[],
+  helper = "llmsTxtArtifacts",
+): void {
   const seen: { option: string; key: string }[] = [];
   for (const [option, path] of paths) {
     try {
       artifactFileName(path);
     } catch (error) {
       throw new TypeError(
-        `llmsTxtArtifacts() \`${option}\` is not a valid artifact path: ${error instanceof Error ? error.message : String(error)}`,
+        `${helper}() \`${option}\` is not a valid artifact path: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
     // Case-folded, like the build's own preflight: case-insensitive
@@ -382,12 +586,12 @@ function assertDistinctArtifactPaths(paths: readonly (readonly [string, string])
     for (const other of seen) {
       if (other.key === key) {
         throw new TypeError(
-          `llmsTxtArtifacts() \`${other.option}\` and \`${option}\` both emit ${JSON.stringify(path)}; give each file its own path.`,
+          `${helper}() \`${other.option}\` and \`${option}\` both emit ${JSON.stringify(path)}; give each file its own path.`,
         );
       }
       if (key.startsWith(`${other.key}/`) || other.key.startsWith(`${key}/`)) {
         throw new TypeError(
-          `llmsTxtArtifacts() \`${other.option}\` and \`${option}\` would need ${JSON.stringify(path)} to be both a file and a directory.`,
+          `${helper}() \`${other.option}\` and \`${option}\` would need ${JSON.stringify(path)} to be both a file and a directory.`,
         );
       }
     }

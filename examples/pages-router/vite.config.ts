@@ -25,6 +25,8 @@ export default defineConfig(async () => {
         pagesDir: "/src/pages",
         adapter: await resolveAdapter(target),
         llmsTxt: { title: "Pracht Pages Example" },
+        robots: {},
+        sitemap: { origin: "https://example.com" },
       }),
       prachtOpenApi({
         info: { title: "Pracht Pages Example API", version: "1.0.0" },

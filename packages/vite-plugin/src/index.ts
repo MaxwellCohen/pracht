@@ -130,6 +130,10 @@ export type {
   PrachtClientOptions,
   PrachtLlmsTxtOptions,
   PrachtPluginOptions,
+  PrachtRobotsOptions,
+  PrachtRobotsRule,
+  PrachtSitemapChangeFrequency,
+  PrachtSitemapOptions,
   TrailingSlashPolicy,
 } from "./plugin-options.ts";
 export { FRAMEWORK_VENDOR_CHUNK, frameworkChunkGroups, type ChunkGroup } from "./chunk-groups.ts";
@@ -717,6 +721,8 @@ export function pracht(options: PrachtPluginOptions = {}): Plugin[] {
       const ssrMiddleware = createDevSSRMiddleware(server, {
         adapterDev: resolved.adapter.dev,
         llmsTxt: !!resolved.llmsTxt,
+        robots: !!resolved.robots,
+        sitemap: !!resolved.sitemap,
         markdownFiles: resolved.markdownFiles,
         maxBodySize: resolved.maxBodySize,
         waitUntil: backgroundWork.waitUntil,

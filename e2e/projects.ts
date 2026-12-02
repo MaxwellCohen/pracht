@@ -26,7 +26,7 @@ export const e2eProjectSpecs = {
     "tsrx-build",
     "vercel-build",
   ],
-  "pages-router": ["dev-404", "llms-txt-dev", "openapi-dev", "pages-router"],
+  "pages-router": ["dev-404", "llms-txt-dev", "openapi-dev", "pages-router", "robots-sitemap-dev"],
   islands: ["edge-route-css", "islands-css-parity", "islands-dev"],
   "server-islands": ["server-islands-dev"],
   capabilities: ["capabilities", "dev-page-tools", "i18n", "markdown-files-dev", "search-params"],

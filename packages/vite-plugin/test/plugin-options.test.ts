@@ -281,6 +281,132 @@ describe("createPrachtServerModuleSource llmsTxt export", () => {
   });
 });
 
+describe("resolveOptions robots and sitemap", () => {
+  it("disables both by default and when explicitly undefined", () => {
+    expect(resolveOptions({}).robots).toBe(false);
+    expect(resolveOptions({}).sitemap).toBe(false);
+    expect(resolveOptions({ robots: undefined, sitemap: undefined }).robots).toBe(false);
+    expect(resolveOptions({ robots: undefined, sitemap: undefined }).sitemap).toBe(false);
+  });
+
+  it("accepts an empty robots object and a full robots config", () => {
+    expect(resolveOptions({ robots: {} }).robots).toEqual({});
+    expect(
+      resolveOptions({
+        robots: {
+          rules: [{ userAgent: ["a", "b"], allow: "/", disallow: ["/x"], crawlDelay: 2 }],
+          sitemap: "https://example.com/s.xml",
+          host: "example.com",
+        },
+      }).robots,
+    ).toBeTruthy();
+  });
+
+  it("rejects an invalid robots config", () => {
+    // @ts-expect-error — robots is `false | object`, not `true`.
+    expect(() => resolveOptions({ robots: true })).toThrow(/false or an options object/);
+    expect(() => resolveOptions({ robots: { rules: { crawlDelay: -1 } } })).toThrow(
+      /non-negative number/,
+    );
+    expect(() => resolveOptions({ robots: { rules: { disallow: "/a\nAllow: /" } } })).toThrow(
+      /single-line strings/,
+    );
+    expect(() => resolveOptions({ robots: { sitemap: "/sitemap.xml" } })).toThrow(
+      /absolute http\(s\) URLs/,
+    );
+    expect(() => resolveOptions({ robots: { rules: "*" as never } })).toThrow(/rule objects/);
+  });
+
+  it("requires an absolute http(s) sitemap origin", () => {
+    // @ts-expect-error — sitemap is `false | object`, not `true`.
+    expect(() => resolveOptions({ sitemap: true })).toThrow(/false or an options object/);
+    expect(() => resolveOptions({ sitemap: {} as never })).toThrow(/sitemap: \{ origin \}/);
+    expect(() => resolveOptions({ sitemap: { origin: "example.com" } })).toThrow(/absolute http/);
+    expect(() => resolveOptions({ sitemap: { origin: "ftp://example.com" } })).toThrow(
+      /absolute http/,
+    );
+    expect(resolveOptions({ sitemap: { origin: "https://example.com" } }).sitemap).toEqual({
+      origin: "https://example.com",
+    });
+  });
+
+  it("validates sitemap exclude, changeFrequency, and priority", () => {
+    const origin = "https://example.com";
+    expect(() => resolveOptions({ sitemap: { origin, exclude: "/a" as never } })).toThrow(
+      /array of path patterns/,
+    );
+    expect(() => resolveOptions({ sitemap: { origin, changeFrequency: "soon" as never } })).toThrow(
+      /changeFrequency/,
+    );
+    for (const priority of [-0.1, 1.1, Number.NaN, "1" as never]) {
+      expect(() => resolveOptions({ sitemap: { origin, priority } })).toThrow(/from 0 to 1/);
+    }
+    expect(
+      resolveOptions({ sitemap: { origin, changeFrequency: "daily", priority: 0 } }).sitemap,
+    ).toEqual({ origin, changeFrequency: "daily", priority: 0 });
+  });
+});
+
+describe("createPrachtServerModuleSource robots and sitemap exports", () => {
+  it("emits no robots or sitemap code when disabled", () => {
+    const source = createPrachtServerModuleSource();
+    expect(source).not.toContain("generateRobotsTxt");
+    expect(source).not.toContain("buildRobotsTxt");
+    expect(source).not.toContain("generateSitemapXml");
+    expect(source).not.toContain("buildSitemapXml");
+  });
+
+  it("exports generateRobotsTxt with the configured options", () => {
+    const source = createPrachtServerModuleSource({
+      robots: { rules: { userAgent: "*", disallow: "/admin" }, host: "example.com" },
+    });
+    expect(source).toContain('import { buildRobotsTxt } from "@pracht/core/server";');
+    expect(source).toContain(
+      'const robotsConfig = {"rules":{"userAgent":"*","disallow":"/admin"},"host":"example.com"};',
+    );
+    expect(source).toContain(
+      "export const generateRobotsTxt = () => buildRobotsTxt(robotsConfig);",
+    );
+    expect(source).not.toContain("generateSitemapXml");
+  });
+
+  it("exports generateSitemapXml with the configured options", () => {
+    const source = createPrachtServerModuleSource({
+      sitemap: { origin: "https://example.com", exclude: ["/admin/**"], priority: 0 },
+    });
+    expect(source).toContain('import { buildSitemapXml } from "@pracht/core/server";');
+    expect(source).toContain(
+      'const sitemapConfig = {"origin":"https://example.com","exclude":["/admin/**"],"priority":0};',
+    );
+    expect(source).toContain("export const generateSitemapXml = () =>");
+    expect(source).not.toContain("generateRobotsTxt");
+  });
+
+  it("points robots at the generated sitemap unless it names its own", () => {
+    const auto = createPrachtServerModuleSource({
+      robots: {},
+      sitemap: { origin: "https://example.com/" },
+    });
+    expect(auto).toContain('const robotsConfig = {"sitemap":["https://example.com/sitemap.xml"]};');
+
+    const withBase = createPrachtServerModuleSource(
+      { robots: {}, sitemap: { origin: "https://example.com" } },
+      { base: "/docs/" },
+    );
+    expect(withBase).toContain('"sitemap":["https://example.com/docs/sitemap.xml"]');
+
+    const explicit = createPrachtServerModuleSource({
+      robots: { sitemap: "https://example.com/other.xml" },
+      sitemap: { origin: "https://example.com" },
+    });
+    expect(explicit).toContain('"sitemap":["https://example.com/other.xml"]');
+    expect(explicit).not.toContain("example.com/sitemap.xml");
+
+    const sitemapOff = createPrachtServerModuleSource({ robots: {} });
+    expect(sitemapOff).toContain("const robotsConfig = {};");
+  });
+});
+
 describe("createPrachtDevModuleSource API graph", () => {
   it("exposes the configured base to graph-only CLI consumers", () => {
     expect(createPrachtDevModuleSource({}, { base: "/app/" })).toContain(

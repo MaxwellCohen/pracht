@@ -264,7 +264,7 @@ The middleware commits only when the session changed.
 | --- | --- | --- |
 | `@pracht/i18n` | `defineI18n`, `createDictionaries`, `t`, `tPlural`, `interpolate`, `matchAcceptLanguage`, `parseAcceptLanguage` | [i18n reference](/docs/reference/i18n) |
 | `@pracht/image` | `Image`, `getImageProps`, `configureImage`, and the `cloudflareLoader`, `vercelLoader`, `netlifyLoader`, `passthroughLoader` loaders | [Images](/docs/images) |
-| `@pracht/content` | `defineCollection`, `llmsTxtArtifacts`, `rawContentArtifacts`, `parseFrontmatter` | [Content collections](/docs/content) |
+| `@pracht/content` | `defineCollection`, `llmsTxtArtifacts`, `sitemapArtifacts`, `rawContentArtifacts`, `parseFrontmatter` | [Content collections](/docs/content) |
 | `@pracht/markdown` | `defineMarkdownCollection` | [Content collections](/docs/content) |
 | `@pracht/openapi` | `defineOpenApi`, `getOpenApiDescriptor`, `generateOpenApiDocument`, `createOpenApiUiHtml` | [OpenAPI](/docs/openapi) |
 | `@pracht/query` | `createQueryRoot`, `getQueryClient`, `@pracht/query/root` | [TanStack Query](/docs/recipes/tanstack-query) |

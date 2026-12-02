@@ -429,6 +429,41 @@ test("static export serves a full app from a dumb static host with zero server",
 // Fail-closed validation: every request-runtime feature is a build error.
 // ---------------------------------------------------------------------------
 
+test("static export writes robots.txt and sitemap.xml and replaces a public/ file", () => {
+  test.setTimeout(180_000);
+  const { exampleDir, tempDir } = createTempExampleDir(staticFixtureDir, "pracht-static-robots-");
+
+  try {
+    const configPath = resolve(exampleDir, "vite.config.ts");
+    writeFileSync(
+      configPath,
+      readFileSync(configPath, "utf-8").replace(
+        "client: { richData: true },",
+        'client: { richData: true },\n      robots: { rules: { userAgent: "*", disallow: "/dashboard" } },\n      sitemap: { origin: "https://example.com", exclude: ["/dashboard"] },',
+      ),
+      "utf-8",
+    );
+    mkdirSync(resolve(exampleDir, "public"), { recursive: true });
+    writeFileSync(resolve(exampleDir, "public/robots.txt"), "hand written\n", "utf-8");
+
+    const output = buildExampleOutput(exampleDir);
+    expect(output).toContain("public/robots.txt is overwritten by the generated robots.txt");
+    expect(output).not.toContain("public/sitemap.xml is overwritten");
+
+    const clientDir = resolve(exampleDir, "dist/client");
+    expect(readFileSync(resolve(clientDir, "robots.txt"), "utf-8")).toBe(
+      "User-Agent: *\nDisallow: /dashboard\n\nSitemap: https://example.com/sitemap.xml\n",
+    );
+    const sitemap = readFileSync(resolve(clientDir, "sitemap.xml"), "utf-8");
+    expect(sitemap).toContain("<loc>https://example.com/</loc>");
+    expect(sitemap).toContain("<loc>https://example.com/about</loc>");
+    expect(sitemap).toContain("<loc>https://example.com/posts/hello-world</loc>");
+    expect(sitemap).not.toContain("/dashboard");
+  } finally {
+    rmSync(tempDir, { force: true, recursive: true });
+  }
+});
+
 test("static export build fails closed on request-runtime features", async () => {
   test.setTimeout(180_000);
 

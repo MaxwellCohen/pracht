@@ -8,6 +8,7 @@ import {
   llmsTxtArtifacts,
   parseFrontmatter,
   rawContentArtifacts,
+  sitemapArtifacts,
 } from "../src/index.ts";
 import type { ContentArtifactGenerator } from "../src/index.ts";
 import { contentLoader, defineSnapshotCollection, markdownRepresentation } from "../src/runtime.ts";
@@ -1278,5 +1279,124 @@ describe("collection integration helpers", () => {
     expect(() =>
       defineCollection({ name: "docs", root, snapshot: { compiled: false } as never }),
     ).toThrow(/snapshot does not support "compiled"/);
+  });
+});
+
+describe("sitemapArtifacts", () => {
+  const NS = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+
+  it("emits one sorted URL per document with lastmod, changefreq, and priority", async () => {
+    const root = await fixture({
+      "b.md": "---\nupdated: 2026-02-03T04:05:06Z\n---\nB",
+      "a.md": "---\nupdated: 2026-01-02\n---\nA",
+      "c.md": "---\nupdated: not a date\n---\nC & D",
+      "d.md": "D",
+    });
+    const collection = defineCollection({
+      name: "docs",
+      root,
+      routeBase: "/docs",
+      artifacts: [
+        sitemapArtifacts({
+          origin: "https://example.com/",
+          lastModifiedField: "updated",
+          changeFrequency: "monthly",
+          priority: 0.7,
+          filter: (document) => document.path !== "/docs/d",
+        }),
+      ],
+    });
+
+    const [artifact] = await collection.emitArtifacts();
+
+    expect(artifact.path).toBe("/sitemap.xml");
+    expect(artifact.contentType).toBe("application/xml; charset=utf-8");
+    expect(artifact.source).toBe(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset ${NS}>
+  <url>
+    <loc>https://example.com/docs/a</loc>
+    <lastmod>2026-01-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://example.com/docs/b</loc>
+    <lastmod>2026-02-03T04:05:06.000Z</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://example.com/docs/c</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+</urlset>
+`);
+  });
+
+  it("emits hreflang alternates for every locale variant of a document", async () => {
+    const root = await fixture({
+      "en/guide.md": "---\ntitle: Guide\n---\nEnglish",
+      "fr/guide.md": "---\ntitle: Guide FR\n---\nFrench",
+      "en/only-english.md": "English only",
+    });
+    const collection = defineCollection({
+      name: "docs",
+      root,
+      routeBase: "/docs",
+      locales: { default: "en", supported: ["en", "fr"] },
+      artifacts: [sitemapArtifacts({ origin: "https://example.com", path: "/docs-sitemap.xml" })],
+    });
+
+    const [artifact] = await collection.emitArtifacts();
+    const xml = String(artifact.source);
+
+    expect(artifact.path).toBe("/docs-sitemap.xml");
+    expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    for (const loc of ["/docs/guide", "/fr/docs/guide"]) {
+      const block = xml
+        .slice(xml.indexOf(`<loc>https://example.com${loc}</loc>`))
+        .split("</url>")[0];
+      expect(block).toContain(
+        '<xhtml:link rel="alternate" hreflang="en" href="https://example.com/docs/guide" />',
+      );
+      expect(block).toContain(
+        '<xhtml:link rel="alternate" hreflang="fr" href="https://example.com/fr/docs/guide" />',
+      );
+    }
+    const single = xml.slice(xml.indexOf("/docs/only-english")).split("</url>")[0];
+    expect(single).not.toContain("xhtml:link");
+  });
+
+  it("is byte-stable across runs", async () => {
+    const root = await fixture({ "a.md": "A", "b.md": "B" });
+    const collection = defineCollection({
+      name: "docs",
+      root,
+      artifacts: [sitemapArtifacts({ origin: "https://example.com" })],
+    });
+    const first = await collection.emitArtifacts();
+    const second = await collection.emitArtifacts();
+    expect(first[0].source).toBe(second[0].source);
+  });
+
+  it("validates options when it is defined", () => {
+    const make = sitemapArtifacts as (options: unknown) => unknown;
+    expect(() => make(undefined)).toThrow(/expects an options object/);
+    expect(() => make({})).toThrow(/requires an `origin`/);
+    expect(() => make({ origin: "example.com" })).toThrow(
+      /sitemapArtifacts\(\) `origin` must be an absolute http\(s\) URL/,
+    );
+    expect(() => make({ origin: "https://example.com", path: "/a/../b" })).toThrow(
+      /sitemapArtifacts\(\) `path` is not a valid artifact path/,
+    );
+    expect(() => make({ origin: "https://example.com", changeFrequency: "soon" })).toThrow(
+      /changeFrequency/,
+    );
+    expect(() => make({ origin: "https://example.com", priority: 1.5 })).toThrow(/priority/);
+    expect(() => make({ origin: "https://example.com", filter: true })).toThrow(/filter/);
+    expect(() => make({ origin: "https://example.com", lastModifiedField: 3 })).toThrow(
+      /lastModifiedField/,
+    );
   });
 });

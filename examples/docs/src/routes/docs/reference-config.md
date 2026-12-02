@@ -88,6 +88,14 @@ An unknown `client` key is an error.
 | `llmsTxt.include` | `["pages", "api", "capabilities"]` | Which sections to emit |
 | `llmsTxt.exclude` | `[]` | Path patterns to leave out, using the same segment globs as `constraints` (`*` is one segment, trailing `**` is the rest) |
 | `llmsTxt.maxPagesPerRoute` | `50` | Most prerendered instances one dynamic route lists, in `getStaticPaths()` order. `0` lists all. A line in `llms.txt` names each truncated route |
+| `robots` | `false` | Emit [`robots.txt`](/docs/robots). `{}` allows every crawler |
+| `robots.rules` | allow every crawler | One rule or an array of `{ userAgent?, allow?, disallow?, crawlDelay? }`; `userAgent` defaults to `*` |
+| `robots.sitemap` | `<sitemap.origin>/sitemap.xml` when `sitemap` is on | Absolute sitemap URL or array of URLs |
+| `robots.host` | *(unset)* | Emitted as a `Host:` line |
+| `sitemap` | `false` | Emit [`sitemap.xml`](/docs/sitemap) listing every concrete page path |
+| `sitemap.origin` | required | Absolute http(s) origin prepended to every path, e.g. `"https://example.com"` |
+| `sitemap.exclude` | `[]` | Path patterns to leave out, with the same globs as `llmsTxt.exclude` |
+| `sitemap.changeFrequency`, `sitemap.priority` | *(unset)* | `changefreq` (`always` to `never`) and `priority` (0 to 1) written to every entry |
 | `markdownFiles` | `true` | Publish `<path>.md` next to each SSG page with a `markdown` export and no middleware, linked from its head and from `llms.txt`. See [Markdown for agents](/docs/agents#a-md-url-for-static-markdown-pages) |
 | `devPageTools` | `true` | Register the read-only `pracht_*` WebMCP [dev page tools](/docs/coding-agents#debugging-in-the-tab-dev-page-tools) on pages `pracht dev` serves. Never part of a build |
 

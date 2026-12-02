@@ -54,6 +54,11 @@ export default defineConfig(async () => {
           // locale-prefixed URL, so it is excluded like the auth redirects.
           exclude: ["/dashboard", "/settings", "/welcome"],
         },
+        // robots.txt stays a plain file in public/ here (see the e2e suite).
+        sitemap: {
+          origin: "https://example.com",
+          exclude: ["/dashboard", "/settings", "/welcome"],
+        },
       }),
       // Build-time `?pracht` image imports (metadata + blur placeholders).
       // Opt-in: the main pracht() plugin does not include it automatically.

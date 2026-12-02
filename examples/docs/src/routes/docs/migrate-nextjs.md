@@ -221,6 +221,15 @@ export function head() {
 
 `head()` receives the loader's `data` and the route `params`, so per-page titles read from them.
 
+Next's `app/robots.ts` and `app/sitemap.ts` become the `robots` and `sitemap` options of the `pracht()` Vite plugin. The sitemap lists every static route and `getStaticPaths()` page on its own, so you only configure the `origin` and any `exclude` patterns. See [robots.txt](/docs/robots) and [Sitemap](/docs/sitemap).
+
+```ts [vite.config.ts]
+pracht({
+  robots: { rules: { userAgent: "*", disallow: "/admin" } },
+  sitemap: { origin: "https://example.com", exclude: ["/admin/**"] },
+});
+```
+
 ## Rendering modes
 
 Replace `export const dynamic` and `revalidate` with a `render` mode on each route in the manifest:

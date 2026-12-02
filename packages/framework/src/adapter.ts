@@ -281,6 +281,10 @@ export interface PrachtServerEntry {
   markdownFiles?: boolean;
   /** Present only when `pracht({ llmsTxt })` is enabled. */
   generateLlmsTxt?: (overrides?: { markdownFiles?: string[] }) => string | Promise<string>;
+  /** Present only when `pracht({ robots })` is enabled. */
+  generateRobotsTxt?: () => string | Promise<string>;
+  /** Present only when `pracht({ sitemap })` is enabled. */
+  generateSitemapXml?: () => string | Promise<string>;
   /** Present only when `@pracht/openapi`'s plugin is installed. */
   generatePrachtOpenApiArtifacts?: () =>
     | { artifacts?: GeneratedArtifact[]; warnings?: GeneratedWarning[] }

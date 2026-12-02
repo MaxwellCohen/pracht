@@ -246,6 +246,31 @@ With `origin` set, each page in a full-text file starts with its title and a `So
 
 The Vite plugin's app-graph `llmsTxt` option also writes `/llms.txt`. Enabling both at that path fails the build; set a different `summaryPath` or use one.
 
+## Generate a sitemap from a collection
+
+`sitemapArtifacts()` writes `/sitemap.xml` with one URL per document. For a [localized](/docs/recipes/i18n) collection, each URL also lists every language variant of the document as an `hreflang` alternate.
+
+```ts [content.ts]
+import { sitemapArtifacts } from "@pracht/content";
+
+sitemapArtifacts({
+  // Required: absolute http(s) origin prefixed to every document path.
+  origin: "https://example.com",
+  // Where the file is written. Defaults to "/sitemap.xml".
+  path: "/sitemap.xml",
+  // Frontmatter field read as <lastmod>, as a date string or a Date. A missing
+  // or invalid value leaves <lastmod> out.
+  lastModifiedField: "updated",
+  // Written to every URL.
+  changeFrequency: "monthly",
+  priority: 0.7,
+  // Return false to leave a document out.
+  filter: (document) => document.frontmatter.draft !== true,
+});
+```
+
+The [Vite plugin's `sitemap` option](/docs/sitemap) also writes `/sitemap.xml`. Enabling both at that path fails the build; set a different `path` or use one.
+
 ## Expose content as capabilities
 
 `createContentPageCapability()` and `createContentSearchCapability()` from `@pracht/content/capabilities` return the `input`, `output`, and `run` fields of a [capability](/docs/capabilities):

@@ -55,6 +55,25 @@ export const DEVTOOLS_PATH = "/_pracht";
 export const DEVTOOLS_JSON_PATH = "/_pracht.json";
 export const LLMS_TXT_PATH = "/llms.txt";
 
+/**
+ * Plain files the plugin generates from an option, like llms.txt. `generate`
+ * names the server-module export that only exists when the option is enabled.
+ */
+const GENERATED_FILES = [
+  {
+    option: "robots",
+    path: "/robots.txt",
+    generate: "generateRobotsTxt",
+    contentType: "text/plain; charset=utf-8",
+  },
+  {
+    option: "sitemap",
+    path: "/sitemap.xml",
+    generate: "generateSitemapXml",
+    contentType: "application/xml; charset=utf-8",
+  },
+] as const;
+
 const devErrors = new WeakMap<ViteDevServer, ReturnType<typeof createDevErrorBuffer>>();
 
 export function isEventStreamContentType(contentType: string): boolean {
@@ -240,6 +259,8 @@ export function createDevSSRMiddleware(
   options: {
     maxBodySize?: number;
     llmsTxt?: boolean;
+    robots?: boolean;
+    sitemap?: boolean;
     /** Serve `/<path>.md` for the pages `pracht build` writes a Markdown file for. */
     markdownFiles?: boolean;
     /** Tracks `waitUntil()` work so closing the dev server can wait for it. */
@@ -262,6 +283,7 @@ export function createDevSSRMiddleware(
     devBase === "/" || !path.startsWith("/") ? path : `${devBase}${path.slice(1)}`;
   let warnedDevtoolsCollision = false;
   let warnedLlmsTxtCollision = false;
+  const warnedGeneratedFileCollisions = new Set<string>();
   const markdownPlans = createDevMarkdownPlanCache(server);
   // Dev-only agent traffic log, scoped to this dev server. Fed by the
   // `onCapabilityAudit` option below, which the runtime already calls for every
@@ -281,6 +303,17 @@ export function createDevSSRMiddleware(
       server.config.logger.warn(
         `[pracht] Both public/llms.txt and the pracht({ llmsTxt }) option are present. ` +
           `Dev serves the static public/llms.txt, but "pracht build" overwrites it with the ` +
+          `generated content. Remove one to avoid a dev/production mismatch.`,
+      );
+    }
+  }
+  for (const generated of GENERATED_FILES) {
+    if (!options[generated.option] || typeof server.config.publicDir !== "string") continue;
+    const publicFile = generated.path.slice(1);
+    if (existsSync(join(server.config.publicDir, publicFile))) {
+      server.config.logger.warn(
+        `[pracht] Both public/${publicFile} and the pracht({ ${generated.option} }) option are present. ` +
+          `Dev serves the static public/${publicFile}, but "pracht build" overwrites it with the ` +
           `generated content. Remove one to avoid a dev/production mismatch.`,
       );
     }
@@ -388,6 +421,38 @@ export function createDevSSRMiddleware(
           res.setHeader(key, value);
         });
         res.end(llmsTxt);
+        return;
+      }
+
+      // `/robots.txt` and `/sitemap.xml` are served the same way when their
+      // option is enabled — the content `pracht build` writes to dist/client.
+      const generatedFile = GENERATED_FILES.find(
+        (candidate) =>
+          options[candidate.option] &&
+          requestUrl.pathname === candidate.path &&
+          BODYLESS_METHODS.has((req.method ?? "GET").toUpperCase()) &&
+          typeof serverMod[candidate.generate] === "function",
+      );
+      if (generatedFile) {
+        if (
+          !warnedGeneratedFileCollisions.has(generatedFile.path) &&
+          matchesResolvedRoute(generatedFile.path, routeMatchers)
+        ) {
+          warnedGeneratedFileCollisions.add(generatedFile.path);
+          server.config.logger.warn(
+            `[pracht] An app route matches ${generatedFile.path}, which is reserved by the ` +
+              `pracht({ ${generatedFile.option} }) option. The generated file wins; disable the ` +
+              `option to serve the app route instead.`,
+          );
+        }
+
+        const body: string = await serverMod[generatedFile.generate]();
+        res.statusCode = 200;
+        res.setHeader("content-type", generatedFile.contentType);
+        applyDefaultSecurityHeaders(new Headers()).forEach((value, key) => {
+          res.setHeader(key, value);
+        });
+        res.end(body);
         return;
       }
 

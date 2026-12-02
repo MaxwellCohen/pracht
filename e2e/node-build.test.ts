@@ -180,6 +180,20 @@ test("pracht build emits a deployable Node server entry", async () => {
     expect(llmsTxtResponse.headers.get("content-type")).toContain("text/plain");
     expect(await llmsTxtResponse.text()).toBe(llmsTxt);
 
+    // sitemap.xml is written next to it and served the same way.
+    const sitemapXml = readFileSync(resolve(exampleDir, "dist/client/sitemap.xml"), "utf-8");
+    expect(sitemapXml).toContain("<loc>https://example.com/</loc>");
+    expect(sitemapXml).toContain("<loc>https://example.com/products/1</loc>");
+    expect(sitemapXml).toContain("<loc>https://example.com/products/3</loc>");
+    expect(sitemapXml).not.toContain("/products/:productId");
+    expect(sitemapXml).not.toContain("/dashboard");
+    expect(sitemapXml).not.toContain("/settings");
+    expect(sitemapXml).not.toContain("/api/");
+    const sitemapResponse = await fetch(`http://127.0.0.1:${port}/sitemap.xml`);
+    expect(sitemapResponse.status).toBe(200);
+    expect(sitemapResponse.headers.get("content-type")).toContain("xml");
+    expect(await sitemapResponse.text()).toBe(sitemapXml);
+
     const openApiPath = resolve(exampleDir, "dist/client/openapi.json");
     const openApiUiPath = resolve(exampleDir, "dist/client/docs/index.html");
     expect(existsSync(openApiPath)).toBe(true);

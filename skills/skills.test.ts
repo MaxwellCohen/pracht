@@ -69,7 +69,8 @@ const GLOBAL_CLI_FLAGS = new Set(["help", "version"]);
 //   build.ts moves it to "dist/server/.vite/client-manifest.json"
 //   (relocateClientManifest in build-metadata.ts) so no host serves it
 // - Generated llms.txt: build.ts writes "dist/client/llms.txt" when the plugin's
-//   llmsTxt option is enabled (docs/LLMS_TXT.md)
+//   llmsTxt option is enabled (docs/LLMS_TXT.md); likewise robots.txt and
+//   sitemap.xml for the robots and sitemap options (docs/ROBOTS.md, docs/SITEMAP.md)
 // - OpenAPI companion output: @pracht/openapi's vite plugin emits its document
 //   as a client asset ("dist/client/openapi.json" at the default documentPath)
 //   and, with a UI, the reference shell under dist/client/<ui path>/index.html
@@ -89,7 +90,7 @@ const BUILD_OUTPUT_PATTERNS: RegExp[] = [
   /^dist\/client\/_pracht\/?$/,
   /^dist\/client\/_pracht\/(?:headers\.json|isg\.json)$/,
   /^dist\/server\/\.vite\/client-manifest\.json$/,
-  /^dist\/client\/(?:llms\.txt|openapi\.json)$/,
+  /^dist\/client\/(?:llms\.txt|robots\.txt|sitemap\.xml|openapi\.json)$/,
   // Cloudflare target: the static-assets layer's header rules for /assets/*.
   /^dist\/client\/_headers$/,
   // Static export fixed artifacts: the notFound document and the opt-in SPA

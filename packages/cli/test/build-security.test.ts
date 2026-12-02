@@ -149,6 +149,18 @@ describe("assertNoContentArtifactPathCollision", () => {
     ).toThrow(/collides with the core generator/);
   });
 
+  it("rejects collection files the core robots.txt and sitemap.xml generators would overwrite", () => {
+    for (const path of ["/robots.txt", "/sitemap.xml"]) {
+      expect(() =>
+        assertNoContentArtifactPathCollision(
+          { [path]: { "content-type": "application/xml" } },
+          path,
+          "the core generator",
+        ),
+      ).toThrow(/collides with the core generator/);
+    }
+  });
+
   it("allows distinct generated paths", () => {
     expect(() =>
       assertNoContentArtifactPathCollision(

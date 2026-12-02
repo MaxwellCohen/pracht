@@ -932,6 +932,8 @@ AppGraphStaticModuleAccess: interface
 BaseRouteArgs: interface
 BuildHrefOptions: interface
 BuildLlmsTxtOptions: interface
+BuildRobotsTxtOptions: interface
+BuildSitemapXmlOptions: interface
 CONFIRMATION_HEADER: const
 CONFIRMATION_SECRET_ENV: const
 CapabilityContext: interface
@@ -1046,6 +1048,7 @@ RevalidationReportBody: interface
 RevalidationScope: type
 RevalidationSingleFlight: type
 RevalidationSkipReason: type
+RobotsRule: interface
 RouteComponentProps: interface
 RouteConfig: interface
 RouteDataFor: type
@@ -1087,6 +1090,8 @@ ShellDataFor: type
 ShellModule: interface
 ShellName: type
 ShellProps: interface
+SitemapChangeFrequency: type
+SitemapXmlEntry: interface
 SqlApprovalStoreDialect: type
 SqlApprovalStoreExecute: type
 SqlApprovalStoreOptions: interface
@@ -1116,6 +1121,8 @@ buildAppGraph: function
 buildHref: function
 buildLlmsTxt: function
 buildPathFromSegments: function
+buildRobotsTxt: function
+buildSitemapXml: function
 buildStaticFallbackHtml: function
 buildStaticRouteStateUrl: function
 capabilityHttpPath: function
@@ -1201,6 +1208,7 @@ serializeApiRoutesStatic: function
 serializeAppRoutes: function
 serializeCapabilities: function
 serializeEventStreamMessage: function
+serializeSitemapXml: function
 serveISGSnapshot: function
 serverStartupCheck: function
 setCapabilityApprovalPrincipalResolver: const

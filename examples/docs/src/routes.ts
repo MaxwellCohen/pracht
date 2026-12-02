@@ -97,6 +97,12 @@ export const app = defineApp({
       route("/docs/env", () => import("./routes/docs/env.md"), {
         id: "env",
       }),
+      route("/docs/robots", () => import("./routes/docs/robots.md"), {
+        id: "robots",
+      }),
+      route("/docs/sitemap", () => import("./routes/docs/sitemap.md"), {
+        id: "sitemap",
+      }),
       route("/docs/cli", () => import("./routes/docs/cli.md"), {
         id: "cli",
       }),

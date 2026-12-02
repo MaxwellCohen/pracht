@@ -176,8 +176,8 @@ the collection.
 Collection-level artifact generators receive the already-loaded, sorted
 document list. `prachtContent()` serves their output live in development beneath
 Vite's configured deployment base and emits the same bytes during the client
-build. `rawContentArtifacts()` and
-`llmsTxtArtifacts()` cover common cases; a custom generator can emit JSON,
+build. `rawContentArtifacts()`,
+`llmsTxtArtifacts()`, and `sitemapArtifacts()` cover common cases; a custom generator can emit JSON,
 XML, Markdown, or binary `Uint8Array` content. An artifact at exactly
 `<page>.md` takes the path of the `.md` file `pracht build` would otherwise
 write for that SSG page (see
@@ -197,7 +197,9 @@ Artifacts emitted inside an `/assets/` path receive a revalidation cache policy
 because their filenames are not required to contain a content hash. If Pracht's core `llmsTxt` option is
 also enabled, a collection using the default `/llms.txt` path fails the build
 instead of being silently overwritten; configure a distinct `summaryPath` or
-use only one generator. OpenAPI companion output is checked the same way rather
+use only one generator. The core `robots` and `sitemap` options are checked the
+same way at `/robots.txt` and `/sitemap.xml`; give `sitemapArtifacts()` another
+`path` or use only one generator. OpenAPI companion output is checked the same way rather
 than replacing a collection artifact. Artifact output is preflighted before publication:
 case-folded and file/directory collisions fail across collections, Pracht's
 entire `/_pracht` build-output namespace and Netlify's root `/_headers` and
@@ -220,6 +222,16 @@ Helper options are validated when the generator is defined rather than when it
 runs, and a generator that throws is reported with its collection name and
 `artifacts[n]` position — a failure inside a Vite build hook otherwise names
 neither.
+
+`sitemapArtifacts({ origin })` writes one `<url>` per document at `path` (default
+`/sitemap.xml`), sorted by URL so the bytes are stable. `lastModifiedField` names
+a frontmatter field read as `<lastmod>` (a date string or `Date`; omitted when
+absent or not a valid date), `changeFrequency` and `priority` apply to every
+URL, and `filter(document)` drops documents. Documents of a localized collection
+are grouped by `id`, and every variant's URL lists all variants as
+`xhtml:link rel="alternate" hreflang` entries; a document with a single variant
+gets none. The XML serializer is local to `@pracht/content` because
+`@pracht/core` is only an optional peer. See [SITEMAP.md](SITEMAP.md).
 
 `llmsTxtArtifacts()` writes the summary (`summaryPath`, default `/llms.txt`),
 the global full-text file (`fullPath`, default `/llms-full.txt`, or `false`),

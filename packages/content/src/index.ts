@@ -1,10 +1,12 @@
 export { defineCollection } from "./collection.ts";
-export { llmsTxtArtifacts, rawContentArtifacts } from "./artifacts.ts";
+export { llmsTxtArtifacts, rawContentArtifacts, sitemapArtifacts } from "./artifacts.ts";
 export type {
   ContentRoute,
   LlmsTxtArtifactsOptions,
   LlmsTxtSection,
   RawContentArtifactsOptions,
+  SitemapArtifactsOptions,
+  SitemapChangeFrequency,
 } from "./artifacts.ts";
 export { parseFrontmatter } from "./frontmatter.ts";
 export type {

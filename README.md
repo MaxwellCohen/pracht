@@ -128,6 +128,7 @@ Pracht is built to be operated by coding agents as much as by humans — and for
 - **Capabilities, WebMCP & remote MCP** — `@pracht/capabilities` lets you define a typed application operation once (JSON Schema contract, effect class, middleware) and project it to server code, a generated HTTP endpoint, a WebMCP page tool for in-browser agents, an MCP tool at your app's own `/mcp` endpoint for agents that never open a browser, and the human UI via `<Form capability>` — private by default, with `pracht verify` enforcing the security defaults and effect-driven revalidation keeping the page consistent after mutations. The same pipeline can be mounted in non-Pracht applications with `createCapabilityHost()`. See [Capabilities](https://pracht.resynapse.dev/docs/capabilities) and [WebMCP and remote MCP](https://pracht.resynapse.dev/docs/mcp-tools).
 - **Agent trust layer** — Web Bot Auth (RFC 9421) verified agent identity on the request context with observe/require policies, a prepare/commit confirmation flow for destructive capabilities, capability audit events, and `pracht eval` for scripted agent-task checks in CI — over the capability HTTP projection or, with `"transport": "mcp"`, over the app's own remote MCP endpoint. See [Agent trust](https://pracht.resynapse.dev/docs/agent-trust), [Audit trail](https://pracht.resynapse.dev/docs/agent-audit), and [Testing agent flows](https://pracht.resynapse.dev/docs/agent-eval).
 - **llms.txt** — the opt-in `llmsTxt` plugin option emits an [llms.txt](https://llmstxt.org) index of your pages, API routes, and HTTP-exposed capabilities at build time and serves it live in dev. See [Agents overview](https://pracht.resynapse.dev/docs/agents).
+- **robots.txt and sitemap.xml** — the opt-in `robots` and `sitemap` plugin options generate both files from the app graph at build time and serve them live in dev. See [robots.txt](https://pracht.resynapse.dev/docs/robots) and [Sitemap](https://pracht.resynapse.dev/docs/sitemap).
 - **Claude Code skills** — 33 skills for scaffolding, auditing, testing, debugging, and deploying pracht apps live in [skills/](skills/README.md). See the [agent skills](#agent-skills) section below.
 
 ## Agent skills
@@ -154,6 +155,8 @@ The skills are distributed three ways (see the [catalog](skills/README.md)):
 - [docs/AGENT_TRUST.md](docs/AGENT_TRUST.md) — Web Bot Auth, effect-class confirmation flow, audit hook, `pracht eval`
 - [docs/CAPABILITY_GRAPH.md](docs/CAPABILITY_GRAPH.md) — the capability graph product bet: proposal, decision log, staged plan
 - [docs/LLMS_TXT.md](docs/LLMS_TXT.md) — generated llms.txt: pages, API endpoints, capabilities
+- [docs/ROBOTS.md](docs/ROBOTS.md) — generated robots.txt from the `robots` plugin option
+- [docs/SITEMAP.md](docs/SITEMAP.md) — generated sitemap.xml from the `sitemap` plugin option and `sitemapArtifacts()`
 - [docs/STYLING.md](docs/STYLING.md) — CSS Modules, Tailwind, CSS-in-JS limitations
 - [docs/ADAPTERS.md](docs/ADAPTERS.md) — Node, Cloudflare, Netlify, Vercel, and static-export deployment paths
 - [docs/IMAGES.md](docs/IMAGES.md) — responsive `<Image>`, runtime loaders, and static variants

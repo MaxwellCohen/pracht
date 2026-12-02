@@ -1073,6 +1073,38 @@ async function runBuildSteps(
       log("\n  llms.txt → dist/client/llms.txt\n");
     }
 
+    // robots.txt and sitemap.xml follow the same rules as llms.txt: the server
+    // module only exports a generator when the option is enabled.
+    for (const generated of [
+      {
+        name: "robots.txt",
+        option: "robots",
+        generate: serverMod.generateRobotsTxt,
+        generator: "Pracht's core robots.txt generator",
+      },
+      {
+        name: "sitemap.xml",
+        option: "sitemap",
+        generate: serverMod.generateSitemapXml,
+        generator: "Pracht's core sitemap.xml generator",
+      },
+    ]) {
+      if (typeof generated.generate !== "function") continue;
+      assertNoContentArtifactPathCollision(
+        contentArtifactHeaders,
+        `/${generated.name}`,
+        generated.generator,
+      );
+      if (existsSync(resolve(root, `public/${generated.name}`))) {
+        log(
+          `\n  Warning: public/${generated.name} is overwritten by the generated ${generated.name}.\n` +
+            `  Remove it, or disable the plugin's \`${generated.option}\` option to hand-author the file.`,
+        );
+      }
+      writeFileSync(resolve(clientDir, generated.name), await generated.generate(), "utf-8");
+      log(`\n  ${generated.name} → dist/client/${generated.name}\n`);
+    }
+
     const generatedStaticRoutes: string[] = [];
 
     // Companion artifact generators can inspect the bundled server graph and
