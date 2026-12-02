@@ -59,6 +59,7 @@ my-app/
     routes/not-found.tsx # Not-found page, wired from the manifest
     shells/public.tsx    # Layout wrapper
     api/health.ts        # Sample API endpoint (not in static exports)
+  public/robots.txt      # Crawler rules, served as-is at /robots.txt
   vite.config.ts         # Vite + pracht plugin config
   package.json
 ```
@@ -72,6 +73,7 @@ my-app/
     pages/index.tsx    # First page component + loader
     pages/404.tsx      # Not-found page, wired automatically
     api/health.ts      # Sample API endpoint (not in static exports)
+  public/robots.txt    # Crawler rules, served as-is at /robots.txt
   vite.config.ts       # Vite + pracht plugin config
   package.json
 ```
